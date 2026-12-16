@@ -1,16 +1,17 @@
-# 引継ぎ(2026-12-16 段階3完了)
+# 引継ぎ(2026-12-16 段階4の聴取確認待ち)
 
 ## 現状
 
 - 段階0・1に続き、段階2「メモリー、共有RAM、HALT/BUSY、ブート、ROM照合」を実装し検証した。
 - tqueの親は #1872。段階2は #2799、子タスクは #2814 ROM照合、#2815 メモリー、#2816 統合・起動検証。番号は振り直されることがあるので開始前に再照合する。
 - 段階3 #2800は完了。#2818 映像、#2819 キー入力回路、#2820 窓・キー配置・BASIC確認と、その子#2822・#2823を実装・検証した。
-- キー配置と窓操作はすべて承認済み。画面操作ツール側の拒否でエージェントによる実キー試験はできなかったが、利用者が `MANUAL_TEST.md` の6項目を実施し「ぜんぶOK」と報告した(2026-12-16)。起動、PRINT、GRAPH・カナ、BREAK、リセット、終了を利用者確認済みとして記録する。次は段階4 #2801「タイマー、PSG、BEEP、音声出力」。
+- キー配置と窓操作はすべて承認済み。画面操作ツール側の拒否でエージェントによる実キー試験はできなかったが、利用者が `MANUAL_TEST.md` の6項目を実施し「ぜんぶOK」と報告した(2026-12-16)。起動、PRINT、GRAPH・カナ、BREAK、リセット、終了を利用者確認済みとして記録する。
+- 段階4は#2831 タイマー、#2832 PSG/BEEP、#2833 音声出力・BASIC確認へ分割。タイマーと音源は実装・検証・push後に完了。音声デバイスへの送信とBASIC BEEP/PLAYも確認し、利用者による聴取だけが残る。手順は `AUDIO.md`。
 - コミットとプッシュはタスクごとに許可済み。最新のGit状態とtqueの完了状態は、それぞれのコマンドで確認する。
 
 ## 検証結果
 
-PowerShellから `.\scripts\test.ps1` を実行し349件合格(basic 11、cpu 166、host-keys 88、keyboard 13、machine 16、memory 28、rom 7、video 20)。`sigma tools/cputest.fs` も `All Tests succeded`、`CPUTEST OK` を確認。
+PowerShellから `.\scripts\test.ps1` を実行し397件合格(basic 11、cpu 166、host-keys 88、keyboard 13、machine 16、memory 28、music 8、rom 7、sound 20、timer 20、video 20)。`sigma tools/cputest.fs` も `CPUTEST OK`。
 
 `tools/boot.fs` は180フレームのヘッドレス診断用。共有RAM $FC82 への非ゼロ書き込みと、サブのコンソールバッファを出力する。
 
@@ -19,7 +20,8 @@ PowerShellから `.\scripts\test.ps1` を実行し349件合格(basic 11、cpu 16
 - `--help` の出力と、`--roms` の値省略時のエラーも実行確認した。
 - 段階3では `sigma play.fs --headless --frames 700 --type tests/data/basic.txt --png build/basic.png` でLIST、RUNの計算結果80235、赤いLINEを確認。7032でも同じBASICを実行し画像を保存できた。
 - `tests/basic.fs` ではGRAPHの人($FD)とカナのチ($C1)をホスト側のキー変換から入力し、固有ROMの入力行とPRINTの出力へ届くことも確認した。
-- 窓の作成・120フレーム実行・終了コード0をエージェントが確認した。実キーの6項目は利用者がすべて合格と報告。音、ディスク、ゲームは未実装。
+- 窓の作成・120フレーム実行・終了コード0をエージェントが確認した。実キーの6項目は利用者がすべて合格と報告。ディスクとゲームは未実装。
+- 段階4で音声デバイスへの600フレームの出力を確認。送信600回、最大待機4740サンプル、バッファ切れ0、送信落ち0、終了コード0。聴取は未確認。固有ROMと7032でBEEP・音階・3声和音・次のPRINTまでヘッドレスで進行した。
 
 ## 実装
 
@@ -36,6 +38,9 @@ PowerShellから `.\scripts\test.ps1` を実行し349件合格(basic 11、cpu 16
 | `src/keyboard.fs` | 9ビットキーラッチ、ACK、メインIRQ/サブFIRQの切替 |
 | `src/host-keys.fs` | JIS位置対応、長押し、確定済みの操作キー |
 | `src/host-modes.fs` | GRAPH、カナ、制御文字の変換とカナ切り替え |
+| `src/timer.fs` | 4069サイクル周期のメインタイマーとIRQ解除 |
+| `src/psg.fs`、`src/beep.fs`、`src/synth.fs` | AY音源の接続、固定ブザー、48kHz合成 |
+| `src/audio.fs` | Windows PCMへの出力と待機量の調整 |
 | `src/player.fs`、`play.fs` | 窓、CLI、ヘッドレス画像保存、BASICテキストの自動入力 |
 | `src/cpu/` | 段階1の6809とCPUごとのページ表 |
 
@@ -47,10 +52,11 @@ PowerShellから `.\scripts\test.ps1` を実行し349件合格(basic 11、cpu 16
 
 - 127サイクルは初期の交代間隔。262回を1フレームとしており、正確な映像タイミングとゲーム互換性は後で検証する。
 - サブNMIは20msごと、HALT中は発生させない。HALT中のサブの経過サイクルは進め、再開後に停止期間の命令をまとめて実行しない。
-- 未実装I/Oは暫定FF。メインタイマー・音源・FDCは後続段階。キーの割り込み経路とBREAK/ATTENTIONの合成は実装した。タイマー追加時はメインIRQの全要因を合成する必要がある。
+- 未実装I/Oは暫定FF。FDCは後続段階。キーとタイマーのIRQ、BREAK/ATTENTIONのFIRQを合成した。FDC追加時は拡張IRQも合成する必要がある。
 - GRAPH/カナのコード表は一次仕様書のp1-29〜34を画像として照合し実装した。タイマー解除、ブザー、FDC、FM音源カードの未確認点は `SOURCES.md` を参照。
 - 利用者の承認済み・実装済み: PF1-PF10=F1-F10、F11=BREAK、Ctrl+F11=リセット、F12=終了、左Alt=GRAPH、右Alt=カナ切り替え、End=DUP、Ctrl+Delete=EL、Shift+Home=CLS、Ctrl+Backspace=INS。
 - 長押しは最後のキーのみ。モードやShift変更で停止し、Ctrl+Shift+0/1で繰り返しを停止・再開する。1フレーム内で同時に押された複数キーの時系列は取得できず、その場合はスキャンコード順で扱う。
+- 音源はSigmaの理想的なYMモデルをAY16段階へ合わせたもので、実機DACの一致は未検証。固定ブザー1200Hz/205msとFD03 bit0の互換処理の根拠・相違は `AUDIO.md`。音源合成はミュートやヘッドレスでも進める。
 - リセット時は自動入力を停止する。Ctrl+F11を押し続けたときに毎フレームリセットしないよう、押下状態を保持する。自動入力はReadyだけで開始せず、サブへの入力要求も確認する。先頭文字欠落の原因とLISTの数値型記号については `SOURCES.md` に記録した。
 - 通常の文字キーは位置で対応させる。InsertとCapsLockは使わない。他エミュレーターのコードを取り込まない。
 

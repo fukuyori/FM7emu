@@ -1,0 +1,28 @@
+\ Real ROM BEEP/PLAY acceptance, capturing synthesized PCM without a host device (MIT).
+INCLUDE src/player.fs
+INCLUDE tests/check.fs
+ALSO AUDIO ALSO EXTENSION ALSO FM7 DEFINITIONS
+VARIABLE MUSIC-SAMPLES VARIABLE MUSIC-NONZERO VARIABLE MUSIC-PEAK
+: MUSIC-MEASURE { address count | sample -- }
+ count MUSIC-SAMPLES +!
+ count 0 ?DO address I 2* + W@ DUP $8000 AND IF 65536 - THEN TO sample
+  sample IF 1 MUSIC-NONZERO +! THEN sample ABS MUSIC-PEAK @ MAX MUSIC-PEAK ! LOOP ;
+: MUSIC-ROMS? ( -- flag )
+ S" roms/fm7" ROM-PATH! S" fbasic300.rom" ROM-EXISTS?
+ S" boot_bas.rom" ROM-EXISTS? AND S" subsys_c.rom" ROM-EXISTS? AND ;
+MUSIC-ROMS? [IF]
+ TRUE PLAYER-HEADLESS ! ' MUSIC-MEASURE IS SYNTH-SINK
+ S" roms/fm7" ROM-LOAD FM7-POWER
+ S" tests/data/sound.txt" TYPE-LOAD
+ : RUN-MUSIC ( -- ) 1000 0 DO MACHINE-FRAME TYPE-FEED LOOP ; RUN-MUSIC
+ T{ TYPE-POSITION @ TYPE-LENGTH @ = -> TRUE }T
+ T{ S" 38259 " CONSOLE-HAS? -> TRUE }T
+ T{ S" Syntax Error" CONSOLE-HAS? S" Type Mismatch" CONSOLE-HAS? -> FALSE FALSE }T
+ T{ PSG-WRITES @ 50 > BEEP-TRIGGERS @ 0> -> TRUE TRUE }T
+ T{ MUSIC-SAMPLES @ -> 798576 }T
+ T{ MUSIC-NONZERO @ 100000 > MUSIC-PEAK @ 1000 > -> TRUE TRUE }T
+ T{ 8 YM-R@ 9 YM-R@ 10 YM-R@ -> 0 0 0 }T
+ T{ AUDIO-HANDLE @ -> 0 }T
+ TYPE-CLOSE
+[ELSE] .( skip music acceptance: local ROMs unavailable) CR [THEN]
+CHECK-DONE

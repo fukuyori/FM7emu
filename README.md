@@ -1,6 +1,6 @@
 # Sigma FM-7
 
-FORTH/Σ 0.15.3 全部入り版で動かすFM-7エミュレーター。現在はBASICの起動、映像、キー入力回路、窓の実装まで進んでいる。音とディスクは未実装。
+FORTH/Σ 0.15.3 全部入り版で動かすFM-7エミュレーター。BASICの起動、映像、キー入力、タイマー、PSG・BEEPと音声出力を実装した。音の聴取確認は待ち、ディスクは未実装。
 
 ## 起動
 
@@ -29,6 +29,8 @@ sigma play.fs --help
 | Esc、Tab、Backspace、Enter、Home、Delete、矢印 | 同名のFM-7キー |
 
 InsertとCapsLockは使わない。モードの優先順位はCtrl、GRAPH、カナ、英数の順。GRAPHではShiftの有無で文字を変えない。カナではShift付きの文字が定義されていないキーからは文字を出さない。
+
+音を出さずに起動する場合は `sigma play.fs --mute`。BEEP・PLAYの確認用コマンドと音のモデルの制約は [docs/AUDIO.md](docs/AUDIO.md) を参照。
 
 長押しでは最後に押したキーだけを繰り返す。モードやShiftを変えると繰り返しを止める。Ctrl＋Shift＋0で繰り返しを停止し、Ctrl＋Shift＋1で再開する。複数キーを同じフレーム内で押した場合の時間順序は取得できないため、その場合はスキャンコード順で処理する。
 
