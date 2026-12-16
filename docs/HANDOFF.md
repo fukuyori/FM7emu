@@ -1,79 +1,71 @@
-# 引継ぎ(2026-12-16 17:30 時点)
+# 引継ぎ(2026-12-16 段階2)
 
-## 状態
+## 現状
 
-| 項目 | 状態 |
+- 段階0・1に続き、段階2「メモリー、共有RAM、HALT/BUSY、ブート、ROM照合」を実装し検証した。
+- tqueの親は #1872。段階2は #2799、子タスクは #2814 ROM照合、#2815 メモリー、#2816 統合・起動検証。番号は振り直されることがあるので開始前に再照合する。
+- 次は段階3 #2800「映像、キーボード、窓」。キー配置の判断をレモンに確認してから着手する。
+- コミットとプッシュはタスクごとに許可済み。最新のGit状態とtqueの完了状態は、それぞれのコマンドで確認する。
+
+## 検証結果
+
+PowerShellから `.\scripts\test.ps1` を実行し、217件合格(cpu 166、ROM 7、memory 28、machine 16)。`sigma tools/cputest.fs` も `All Tests succeded`、`CPUTEST OK`。
+
+`tools/boot.fs` は180フレームのヘッドレス診断用。共有RAM $FC82 への非ゼロ書き込みと、サブのコンソールバッファを出力する。
+
+- `sigma tools/boot.fs`: 手元のROMで共有コマンド33件、`FUJITSU F-BASIC Version 3.0`、`30530 Bytes Free`、`Ready` を確認。
+- `sigma tools/boot.fs --roms D:/home/source/asm/7032AltROMs/roms`: 代替ROMで共有コマンド142件、`30528 bytes free`、`Ready` を確認。
+- `--help` の出力と、`--roms` の値省略時のエラーも実行確認した。
+- 描画、キー入力、音、ディスク、ゲームの動作は未検証。窓を出した起動画面はまだ無い。
+
+## 実装
+
+読む順は `PLAN.md`、`SOURCES.md`、`ROMS.md`、以下のソース。
+
+| ファイル | 内容 |
 |---|---|
-| Git | `main...origin/main`、差分なし。最新は 8b0476b(6809 CPU)。リモートは https://github.com/fukuyori/FM7emu |
-| tque | #1872「FM-7(その後に FM-77AV を検討)」の下。段階 0(#2797)と段階 1(#2798)は完了。次は段階 2(#2799)。段階 3〜7 は #2800〜#2804 |
-| 試験 | `.\scripts\test.ps1` で `tests/cpu.fs` の 166 件が合格。`sigma tools/cputest.fs` で cputest が「All Tests succeded」 |
-| C64 | 別リポジトリ `D:\home\source\forth\C64emu`(7feada3)。tque #1873 は完了になっている |
+| `src/rom.fs` | BASIC、BASICブート、サブROMのサイズ・CRC32照合と読み込み |
+| `src/main.fs` | メインRAM、BASIC ROM/裏RAM、ブートROM、ベクターRAM、I/O |
+| `src/sub.fs` | VRAM、サブRAM・ROM、表示制御状態、サブI/O |
+| `src/shared.fs` | 128バイト共有RAM、HALT/BUSY、CANCEL IRQ、ATTENTION FIRQ |
+| `src/machine.fs` | 電源投入、127サイクル単位で2CPUを交代、サブNMI、コンソール検索 |
+| `src/cpu/` | 段階1の6809とCPUごとのページ表 |
 
-## 読む順
+`FM7-POWER` はメモリーを初期化して両CPUをリセットする。先に `ROM-LOAD (directory length --)` を呼ぶ。`MACHINE-RUN (frames --)` で進める。
 
-1. `docs/PLAN.md`: 決定済みの仕様、流用する部品、構成、段階、決定事項
-2. `docs/SOURCES.md`: FM-7 のハードウェアの事実と出典、移植元と検証用の資料のライセンス
-3. `src/cpu/6809.fs`、`src/cpu/bus.fs`: CPU と、CPU ごとのページ表
+メインの共有RAMはサブがHALT中だけ読み書きできる。BASIC ROM可視中の書き込みは裏RAMに届く。$FFE0-$FFFFはRAM。機種付属と推測しているブートROMの末尾32バイトはすべてFFだったので、リセットベクターをブートROMから読むとFFFFへ進んでしまう。MAMEで確認した互換処理に合わせ、電源投入時にRAMのリセットベクターをFE00へ初期化した。実機の供給回路は未確認。
 
-## 決定事項(すべて利用者の回答)
+## 残っている制約と判断
 
-- FM-7 を先に作り、FM-77AV は後で検討する。
-- 範囲は、ディスクのゲームが動くまで。FM 音源カード(YM2203 の FM と SSG、ジョイスティック端子)を含む。カセット、プリンター、RS-232C、漢字は範囲外。
-- キー配置は C64 と同じ方針。文字キーは位置で割り当て、通常のキーを PC の特殊キーに割り当てない。Insert と CapsLock は使わない。
-- ROM は機種付属のもの(`roms/fm7/`)と 7032 Alternative ROMs の両方を受け付け、CRC32 で照合する。どちらでもない ROM は拒否する。
-- Web の資料を調べてよい。他のエミュレーターのコードは取り込まない。MAME は動作の事実を確かめるためにだけ読んだ。
-- 6809 は cmarrin/6809(MIT)の移植。flexemu(GPL-2.0)と emu6809(GPL-3.0)のコードは取り込まない。
+- 127サイクルは初期の交代間隔。262回を1フレームとしており、正確な映像タイミングとゲーム互換性は後で検証する。
+- サブNMIは20msごと、HALT中は発生させない。HALT中のサブの経過サイクルは進め、再開後に停止期間の命令をまとめて実行しない。
+- 未実装I/Oは暫定FF。キー・メインタイマー・音源・FDCの動作は後続段階。メインIRQマスクは値の保持だけ。
+- GRAPH/カナのコード表、タイマー解除、ブザー、FDC、FM音源カードの未確認点は `SOURCES.md` を参照。
+- 段階3ではPCのF1-F10をPF1-PF10へ使うと、C64のF9/F10の操作割り当てを移す必要がある。この判断から確認する。ほかの特殊キーの配置も未決定。
+- 通常の文字キーは位置で対応させる。InsertとCapsLockは使わない。他エミュレーターのコードを取り込まない。
 
-## 手元の資料と道具
+## 資料・資産
 
-| 場所 | 内容 |
-|---|---|
-| `roms/`(Git の対象外) | 機種付属の ROM。`roms/fm7/` に fbasic300、boot_bas、boot_dos_a、subsys_c、kanji。SHA1 は PLAN.md |
-| `disks/`(Git の対象外) | ゲームのディスクイメージを置く場所。まだフォルダーが無い |
-| `D:\home\source\asm\7032AltROMs` | 代替 ROM(MIT)。`roms/` にビルド済み、`docs/BUILD.md` にメモリーマップと固定エントリーポイント、`src/devtest/` にサブシステムの試験 |
-| `D:\home\source\c\6809` | 6809 の移植元(MIT) |
-| `D:\home\source\cpp\flexemu` | cputest の原本 `src/tools/cputest.txt`(GPL-2.0、検証専用) |
-| `D:\home\source\forth\PC8801emu` | YM2203 の FM(中核は BSD-3-Clause、接続部分は MIT)と D88 の読み込み |
-| `D:\home\source\forth\C64emu` | 窓、音声、入力、ゲームパッド、配布用スクリプトの手本 |
-| 仕様書のスキャン | https://archive.org/details/FM7SystemSpecifications |
+ROMの名前とCRC32は `ROMS.md`。`roms/` と `disks/` はGit除外。disksには利用者が置いたZIPがあるが、今回内容は読んでいない。ROMとゲームをGitHubや配布物に含めない。
 
-### cputest の作り直し
+指定済み参照先: `D:/home/source/asm/7032AltROMs`、`D:/home/source/c/6809`、`D:/home/source/cpp/flexemu`、`D:/home/source/forth/PC8801emu`、`D:/home/source/forth/C64emu`。Web資料の調査は許可済み。6809移植元はcmarrin/6809(MIT)。flexemuのcputestは検証専用でGPLコードを取り込まない。FM音源の流用予定部分にはBSD-3-Clauseがある。
 
-`build/` は Git の対象外なので、新しい環境では作り直す。
+### cputestの作り直し
 
-1. lwasm 4.23 を WSL の Ubuntu でビルドする。`D:\home\source\c\6809\lwtools` を作業用フォルダーに写し、そこで `make` を実行して、できた `lwasm/lwasm` を `build/tools/` に置く。元のフォルダーではビルドしない。
+`build/` はGit除外なので、新しい環境では再生成する。
+
+1. lwasm 4.23をWSL Ubuntuでビルドする。`D:/home/source/c/6809/lwtools` を作業用フォルダーに写し、そのコピーでmakeする。元のフォルダーではビルドしない。できた `lwasm/lwasm` を `build/tools/` に置く。
 2. `python -I tools/cputest_prep.py D:/home/source/cpp/flexemu/src/tools/cputest.txt build/cputest/cputest.asm`
-3. WSL で `build/cputest` に移り、次の 2 つを実行する。
+3. WSLで `build/cputest` に移り、次を実行する。
    - `../tools/lwasm --6809 --format=srec --output=cputest.s19 cputest.asm`
    - `../tools/lwasm --6809 --format=srec --output=flexstub.s19 ../../tools/flexstub.asm`
 4. `sigma tools/cputest.fs`
 
-## 次の作業: 段階 2(#2799)
+## 作業規則
 
-目標は、機種付属の ROM で F-BASIC の起動画面が出ること。30 分を超えるので、子タスクに分けてから始める。分け方の案は次のとおり。
-
-1. **ROM の読み込みと照合**: 両方の ROM の CRC32 を記録し、機種付属と 7032 のどちらも受け付ける。ファイル名は `roms/fm7/` の構成と、7032 の名前(`7tbasic3.rom` は `fbasic30.rom` として読まれることが多い)の両方に対応させる。
-2. **メインのメモリー**: $0000〜$7FFF の RAM、$8000〜$FBFF の F-BASIC ROM と裏 RAM($FD0F の読み出しで ROM、書き込みで RAM)、$FC00〜$FC7F の RAM、$FE00〜$FFFF のブート ROM。
-3. **サブのメモリー**: $0000〜$BFFF の VRAM、$C000〜$D37F の RAM、$D800〜$FFFF のサブシステム ROM。
-4. **共有 RAM と制御**: メインの $FC80〜$FCFF とサブの $D380〜$D3FF を同じ 128 バイトにする。メインの $FD05(HALT、CANCEL、BUSY の読み出し)と、サブの $D402(CANCEL の応答)、$D404(ATTENTION)、$D40A(BUSY)をつなぐ。
-5. **2 個の CPU の交互実行**: `CPU-SWITCH` で、一定のサイクル数ずつ交代する。HALT 中のサブは進めない。初期の間隔は 1 ライン(約 127 サイクル)とし、起動の様子を見て調整する。
-6. **起動の確認**: ヘッドレスで動かし、VRAM からの画面の再現は段階 3 で行う。段階 2 では、サブの共有 RAM に届くコマンドと、コンソールバッファ($C000〜)の文字で、F-BASIC の起動メッセージを確かめる。
-
-## 注意点
-
-- Sigma では、ローカル変数の名前が同じ名前の語を隠す(大文字と小文字は区別しない)。過去に `to` と `pads` で不具合になった。
-- 既存の語と同じ名前を定義すると「WARNING: SAME NAME WORD EXISTS」が出る。C64 では BIT と SAVE-PNG で起きた。
-- `{ }` のローカル変数と DO ループは、ファイルの最上位では使えない。
-- Git Bash の sed で `/パターン/` を使うと、MSYS がパスに書き換える。python か PowerShell を使う。
-- 試験は `.\scripts\test.ps1` を PowerShell から実行する。
-- 6809 で根拠が推測にとどまる値は、IRQ と NMI に入るときのサイクル数(19)、FIRQ のサイクル数(10)、大きさの違うレジスター同士の TFR/EXG。
-- 資料の食い違い(ATTENTION の線、サブの NMI と CANCEL)と未確認の事項は、`docs/SOURCES.md` の各節と「未確認の事項」にある。
-
-## 作業規則(利用者の指示の要点)
-
-- 回答と文書は日本語で書く。謝罪しない。推測には「※推測です」と書く。
-- 質問には先に答え、実装は依頼されてから行う。レモンにしか決められない事項は、課題の概要・選択肢・利点と欠点・推奨を揃えて、1 つずつ確認する。
-- 各タスクの開始時に、番号・名前・終了予定時刻を示す。30 分を超える作業は子タスクに分ける。並行できるタスクには `[P]` を付ける。
-- tque の更新はメインだけが行う。タスクの完了時は、検証してからコミット・プッシュし、リモートを確かめて tque に記録する(タスクごとのコミット・プッシュは許可済み)。
-- 報告の直前に `git status -sb`、`git log --oneline -3`、試験の実行で状態を確かめる。
-- ROM とゲームは Git に登録しない。配布物(ZIP、インストーラー)は利用者が `-Sign` 付きで作る。タグとリリースは明示された場合だけ行う。
+- レモンへの説明と文書は自然な日本語で簡潔に。質問には先に回答し、重大な不明点を推測で実装しない。仮説・未検証を明示する。
+- 各タスク開始時に番号・名前・終了予定時刻を示す。30分以上なら子タスクへ分割。並行可能な名前は[P]で始め、担当範囲を分ける。tque更新はメインのみ。
+- 検証後にコミット・プッシュし、リモート確認後にtqueへ記録する。タグとリリースは別途依頼時のみ。次の実行可能な作業へ進み、レモンの判断が必要なところで確認する。
+- 配布物は利用者が-Sign付きで作る。リリースビルドとInno Setupのスクリプトは段階7。署名はCODESIGN_CERT、実行ファイル・インストーラー・アンインストーラーが対象。
+- リポジトリ外・外部データへのアクセスは原則許可が必要。指定済みの参照先と共有先、GitHub、AppData、.configは許可範囲。
+- Sigmaはローカル変数名と語名が衝突する(大小文字を区別しない)。トップレベルでローカル変数とDOループを使わない。試験はPowerShellから実行する。

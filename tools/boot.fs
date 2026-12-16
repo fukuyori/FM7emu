@@ -1,0 +1,39 @@
+\ Headless boot diagnostic. Usage: sigma tools/boot.fs [--roms DIR]
+\ No ROM data is distributed. FM7emu (MIT).
+INCLUDE src/fm7.fs
+ALSO EXTENSION ALSO FM7 DEFINITIONS
+VARIABLE BOOT-COMMAND-COUNT
+CREATE BOOT-DIRECTORY 2048 ALLOT VARIABLE BOOT-DIRECTORY-LENGTH
+VARIABLE BOOT-HELP
+: BOOT-DIRECTORY! ( c-addr u -- )
+ DUP 1 2001 WITHIN 0= IF ROM-PATH-ERROR THROW THEN
+ DUP BOOT-DIRECTORY-LENGTH ! BOOT-DIRECTORY SWAP MOVE ;
+S" roms/fm7" BOOT-DIRECTORY!
+: BOOT-USAGE ( -- )
+ ." Usage: sigma tools/boot.fs [--roms DIR] [--help]" CR
+ ."   --roms DIR  ROM directory (default: roms/fm7)" CR
+ ." Runs 180 frames; prints shared commands, console text and CPU state." CR ;
+: BOOT-OPTION ( c-addr u -- )
+ 2DUP S" --roms" COMPARE 0= IF 2DROP NEXT-ARG BOOT-DIRECTORY! EXIT THEN
+ S" --help" COMPARE 0= IF TRUE BOOT-HELP ! EXIT THEN
+ -4804 THROW ;
+: BOOT-ARGS ( -- ) BEGIN NEXT-ARG DUP WHILE BOOT-OPTION REPEAT 2DROP ;
+: BOOT-IO-WRITE ( byte address -- )
+ OVER 0<> OVER $FC82 = AND IF
+  ." command " OVER HEX . DECIMAL CR 1 BOOT-COMMAND-COUNT +!
+ THEN MAIN-IO-WRITE ;
+: BOOT-REPORT-CPU ( context -- )
+ CPU-SWITCH ." pc=" HEX R.PC @ . ." op=" OP-PC @ . DECIMAL ." cycles=" CYCLES @ . CR ;
+: BOOT-RUN ( -- )
+ BOOT-ARGS BOOT-HELP @ IF BOOT-USAGE EXIT THEN
+ BOOT-DIRECTORY BOOT-DIRECTORY-LENGTH @ ROM-LOAD
+ FM7-POWER ['] BOOT-IO-WRITE IO-WRITE-XT !
+ 180 MACHINE-RUN CONSOLE-DUMP
+ ." commands=" BOOT-COMMAND-COUNT @ . CR
+ ." main " MAIN-CPU BOOT-REPORT-CPU ." sub " SUB-CPU BOOT-REPORT-CPU ;
+: BOOT-CHECK ( -- ) ['] BOOT-RUN CATCH ?DUP IF
+ ." error=" . CR ." main " MAIN-CPU BOOT-REPORT-CPU
+ ." sub " SUB-CPU BOOT-REPORT-CPU TRUE ABORT" boot failed"
+THEN ;
+BOOT-CHECK
+BYE
