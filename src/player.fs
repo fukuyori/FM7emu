@@ -70,10 +70,8 @@ VARIABLE TYPE-INPUT-REQUESTED
 : PLAYER-USAGE ( -- )
  ." Sigma FM-7" CR ." Usage: sigma play.fs [options]" CR
  ."   --roms DIR      ROM directory (default: roms/fm7)" CR
- ."   --disk0/1 FILE  Mount a 2D D77/D88 in drive 0/1 (source stays unchanged)" CR
+ ."   --disk0/1 FILE  Mount a 2D D77/D88 in drive 0/1 (default: read-only)" CR
  ."   --image0/1 N    Select image N in a concatenated file (default: 0)" CR
- ."   --save-dir0/1 DIR  Export changed image bundle to new DIR/disk.d77 on exit" CR
- ."   --discard-changes  Explicitly discard changes on exit" CR
  ."   --headless      Run without a window; requires --frames N" CR
  ."   --frames N      Stop after N frames" CR
  ."   --type FILE     Type ASCII at Ready or the F-BASIC disk setup prompt" CR
@@ -94,9 +92,6 @@ VARIABLE TYPE-INPUT-REQUESTED
  2DUP S" --disk1" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-DISK1 PLAYER-PATH! EXIT THEN
  2DUP S" --image0" COMPARE 0= IF 2DROP NEXT-ARG 0 PLAYER-IMAGE! EXIT THEN
  2DUP S" --image1" COMPARE 0= IF 2DROP NEXT-ARG 1 PLAYER-IMAGE! EXIT THEN
- 2DUP S" --save-dir0" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-SAVE0 PLAYER-PATH! EXIT THEN
- 2DUP S" --save-dir1" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-SAVE1 PLAYER-PATH! EXIT THEN
- 2DUP S" --discard-changes" COMPARE 0= IF 2DROP TRUE PLAYER-DISCARD-CHANGES ! EXIT THEN
  2DUP S" --roms" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-ROMS PLAYER-PATH! EXIT THEN
  2DUP S" --type" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-TYPE-PATH PLAYER-PATH! EXIT THEN
  2DUP S" --png" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-PNG PLAYER-PATH! EXIT THEN
@@ -124,6 +119,7 @@ VARIABLE TYPE-INPUT-REQUESTED
  now due - 100000 > IF PLAYER-REBASE THEN ;
 : PLAYER-RESET ( -- )
  \ Keep the reset trigger held until key-up, so Ctrl+F11 cannot reset every frame.
+ PLAYER-DISKS-READONLY
  AUDIO-CLOSE HOST-F11-DOWN @ >R FM7-POWER TYPE-CLOSE HOST-KEYS-RESET
  PLAYER-OPEN @ IF AUDIO-OPEN THEN
  R> HOST-F11-DOWN ! PLAYER-REBASE ;
@@ -144,7 +140,7 @@ INCLUDE src/disk-ui.fs
  BEGIN PLAYER-STOP @ 0= WHILE
   PLAYER-HEADLESS @ 0= IF PLAYER-INPUT THEN
   PLAYER-STOP @ 0= IF
-   MACHINE-FRAME TYPE-FEED
+   MACHINE-FRAME TYPE-FEED PLAYER-DISKS-SYNC
    PLAYER-HEADLESS @ 0= IF PLAYER-SHOW PLAYER-PACE THEN
    PLAYER-LIMIT @ IF MACHINE-FRAMES @ PLAYER-LIMIT @ >= IF TRUE PLAYER-STOP ! THEN THEN
   THEN
