@@ -1,0 +1,10 @@
+\ Sigma FM-7. Load from the project root: INCLUDE src/fm7.fs puts the words into the vocabulary FM7.
+\ FM7emu (MIT). The 6809 core is ported from the emulator of Chris Marrin (MIT), see src/cpu/6809.fs.
+REQUIRE-EXTENSION
+BASE @ DECIMAL
+VOCABULARY FM7
+ALSO EXTENSION ALSO FM7 DEFINITIONS
+INCLUDE src/cpu/bus.fs
+INCLUDE src/cpu/6809.fs
+PREVIOUS PREVIOUS DEFINITIONS
+BASE !
