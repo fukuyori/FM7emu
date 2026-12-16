@@ -1,0 +1,45 @@
+# Sigma FM-7
+
+FORTH/Σ 0.15.3 全部入り版で動かすFM-7エミュレーター。現在はBASICの起動、映像、キー入力回路、窓の実装まで進んでいる。音とディスクは未実装。
+
+## 起動
+
+利用者が用意したROMを `roms/fm7/` に置き、リポジトリのルートで実行する。対応する名前とCRC32は [docs/ROMS.md](docs/ROMS.md) を参照。
+
+```powershell
+sigma play.fs
+sigma play.fs --help
+```
+
+窓は既定で640×400。640×200の画像を縦に2倍にして表示する。文字キーはJIS配列上の位置で対応させる。US配列での記号入力は未確認。
+
+| PCのキー | 動作 |
+|---|---|
+| F1～F10 | PF1～PF10 |
+| F11 | BREAK |
+| Ctrl＋F11 | リセット。ファイルからの自動入力も停止 |
+| F12 | 終了 |
+| Shift、Ctrl | 文字の切り替え、制御文字 |
+| Esc、Tab、Backspace、Enter、Home、Delete、矢印 | 同名のFM-7キー |
+
+InsertとCapsLockは使わない。GRAPH、カナ、DUP、EL、CLS、INSのPC側割り当ては未決定なので、現在は未割り当て。
+
+## ヘッドレスでの確認
+
+```powershell
+.\scripts\test.ps1
+sigma tools/cputest.fs
+sigma play.fs --headless --frames 700 --type tests/data/basic.txt --png build/basic.png
+```
+
+`--headless` には `--frames N` が必須。`--type FILE` はASCIIのBASICテキストを、ROMのキー入力要求に合わせて送信する。LFとCRLFを受け付ける。`--png FILE` は最終画像を640×200で保存する。`build/` はGit除外なので、新しい環境で画像を保存するときは保存先フォルダーを先に用意する。
+
+試験用BASICはプログラムを入力して `LIST`、`RUN` を実行し、計算結果 `80235` と赤い線の描画を確認する。固有ROMは数値のLIST整形で行末に `!` を付ける場合がある。今回の数値では、そのROM内の処理が実行されることを命令ログで確認した。
+
+ROMがない環境では、それを必要とする試験をスキップする。cputestの再生成手順は [docs/HANDOFF.md](docs/HANDOFF.md) にある。
+
+## 確認できた範囲
+
+手元のROMと7032 Alternative ROMsで起動とBASICの実行、画像出力を確認した。窓の作成・120フレームの実行・終了も確認した。実際のキーボードから窓へ入力する操作は、画面操作ツールの許可が得られず未検証。キー配置・長押し・操作要求は入力状態を再現した自動試験で確認している。
+
+ROMやゲームは同梱せず、Gitにも登録しない。他エミュレーターのコードは取り込まない。移植元の表示とライセンスは `licenses/`、調査の根拠と残っている制約は [docs/SOURCES.md](docs/SOURCES.md) を参照。
