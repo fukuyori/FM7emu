@@ -50,7 +50,7 @@ FM-7 / FM77AV 用の代替 ROM で、MIT ライセンスの独立実装である
 
 | 部品 | 出所 | 変更点 |
 |---|---|---|
-| 6809 CPU | なし。新しく書く | Sigma に 6809 は無い。C64 の 6502 と同じ形(命令表、サイクル数、`RUN-UNTIL`)で書く |
+| 6809 CPU | Chris Marrin `cmarrin/6809` の `emulator/MC6809.cpp`, `MC6809.h`(MIT、手元は `D:\home\source\c\6809`) | Sigma に移植し、著作権表示を残す。C64 の 6502 と同じ形(命令表、サイクル数、`RUN-UNTIL`)にし、2 個の CPU を切り替えられるようにする。サイクル数は flexemu と Motorola のマニュアルで照合する |
 | PSG | Sigma 0.15.3 `include/ym2149.fs`(MIT) | クロックを FM-7 に合わせる。AY-3-8910 と YM2149 の違いが出る箇所を確かめる |
 | D88 / D77 の読み込み | PC8801emu `src/d88.fs`(利用者の作) | FM-7 の 2D(40 トラック × 2 面 × 16 セクター × 256 バイト)に合わせる |
 | 窓・音声・入力・ジョイパッド・スクリプト | C64emu の `player.fs`、`audio.fs`、`scripts/*.ps1`、`installer/*.iss` | FM-7 向けに書き直す |
@@ -163,7 +163,8 @@ docs/                   本計画、資料とライセンス、version-update-ch
 ## 7. 試験
 
 - ヘッドレスで ROM を起動し、画面の文字を読んで照合する(C64 の `SCREEN-HAS?` と同じ方法)。
-- 6809 は、命令ごとに期待値を持つ試験を作る。外部の試験データを使う場合は、ライセンスを確かめ、検証専用として配布物に含めない。
+- 6809 は、W. Schwotzer の `cputest.txt`(flexemu の `src/tools/`、実機 EF6809P で確かめた試験。GPL-2.0)を検証専用に使う。FLEX の出力の番地に代わりの処理を置き、lwasm でアセンブルして FM7emu の上で実行する。アセンブル結果と原本はリポジトリに含めない。
+- flexemu(GPL-2.0、手元は `D:\home\source\cpp\flexemu`)と emu6809(GPL-3.0)のコードは取り込まない。flexemu は、命令の結果とサイクル数を比べる相手としてだけ使う。
 - 7032 の `src/devtest/` の試験を、7032 の ROM を載せたエミュレーターで実行して `.expected` と照合する。
 - ROM とディスクイメージを使う試験は、それらが手元に無ければ飛ばす。
 

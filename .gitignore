@@ -1,3 +1,4 @@
 # ROMs, disk images and other data that must not be published
 /roms/
 /disks/
+/build/
