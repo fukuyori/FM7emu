@@ -11,6 +11,9 @@ INCLUDE src/shared.fs
 INCLUDE src/keyboard.fs
 INCLUDE src/timer.fs
 INCLUDE src/video.fs
+INCLUDE src/psg.fs
+INCLUDE src/beep.fs
+INCLUDE src/synth.fs
 INCLUDE src/main.fs
 INCLUDE src/sub.fs
 INCLUDE src/machine.fs

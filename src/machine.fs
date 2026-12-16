@@ -13,6 +13,7 @@ VARIABLE MACHINE-FRAMES
  MAIN-CPU CPU-SWITCH
  KEY-RESET
  TIMER-RESET
+ SYNTH-RESET
  0 MACHINE-CYCLES ! 40000 NEXT-SUB-NMI ! 0 MACHINE-FRAMES ! ;
 
 : MAIN-RUN-TO { target -- }
@@ -35,7 +36,7 @@ VARIABLE MACHINE-FRAMES
 
 \ 262 lines/frame. Exact video timing and audio belong to later stages.
 : MACHINE-FRAME ( -- )
- 262 0 DO MACHINE-SLICE LOOP 1 MACHINE-FRAMES +! ;
+ 262 0 DO MACHINE-SLICE LOOP MACHINE-CYCLES @ SYNTH-FRAME 1 MACHINE-FRAMES +! ;
 : MACHINE-RUN ( frames -- ) 0 ?DO MACHINE-FRAME LOOP ;
 
 \ Subsystem text work area: inspect without needing a window or a video renderer.
