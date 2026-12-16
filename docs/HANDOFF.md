@@ -4,13 +4,13 @@
 
 - 段階0・1に続き、段階2「メモリー、共有RAM、HALT/BUSY、ブート、ROM照合」を実装し検証した。
 - tqueの親は #1872。段階2は #2799、子タスクは #2814 ROM照合、#2815 メモリー、#2816 統合・起動検証。番号は振り直されることがあるので開始前に再照合する。
-- 段階3 #2800は実装とヘッドレス検証まで進めた。#2818 映像、#2819 キー入力回路は検証・コミット・プッシュ・リモート確認後に完了。#2820 窓・キー配置・BASIC確認は、実際のキー操作の確認と未決定のキー配置が残っているため未完了。
-- 現在のキー配置と起動手順はルートの `README.md`。次は未割り当てキーの配置をレモンに確認する。窓への実キー入力は画面操作ツールでFORTH Sigmaの操作が許可されず未検証。
+- 段階3 #2800は実装とヘッドレス検証まで進めた。#2818 映像、#2819 キー入力回路は検証・コミット・プッシュ・リモート確認後に完了。#2820の子#2822 GRAPH・カナ変換、#2823 残キーとBASIC確認を追加し、実装と試験を行った。残るのは実際の窓でのキー操作確認。
+- キー配置はすべて承認済み。起動手順はルートの `README.md`、仕様書との照合は `KEYBOARD.md`。窓への実キー入力は画面操作ツールでFORTH Sigmaの操作が許可されず未検証。改めて画面操作の許可を確認中であり、回答を待たずに再試行しない。
 - コミットとプッシュはタスクごとに許可済み。最新のGit状態とtqueの完了状態は、それぞれのコマンドで確認する。
 
 ## 検証結果
 
-PowerShellから `.\scripts\test.ps1` を実行する。現在の試験は289件(basic 10、cpu 166、host-keys 29、keyboard 13、machine 16、memory 28、rom 7、video 20)。`sigma tools/cputest.fs` も `All Tests succeded`、`CPUTEST OK` を確認。
+PowerShellから `.\scripts\test.ps1` を実行し349件合格(basic 11、cpu 166、host-keys 88、keyboard 13、machine 16、memory 28、rom 7、video 20)。`sigma tools/cputest.fs` も `All Tests succeded`、`CPUTEST OK` を確認。
 
 `tools/boot.fs` は180フレームのヘッドレス診断用。共有RAM $FC82 への非ゼロ書き込みと、サブのコンソールバッファを出力する。
 
@@ -18,6 +18,7 @@ PowerShellから `.\scripts\test.ps1` を実行する。現在の試験は289件
 - `sigma tools/boot.fs --roms D:/home/source/asm/7032AltROMs/roms`: 代替ROMで共有コマンド142件、`30528 bytes free`、`Ready` を確認。
 - `--help` の出力と、`--roms` の値省略時のエラーも実行確認した。
 - 段階3では `sigma play.fs --headless --frames 700 --type tests/data/basic.txt --png build/basic.png` でLIST、RUNの計算結果80235、赤いLINEを確認。7032でも同じBASICを実行し画像を保存できた。
+- `tests/basic.fs` ではGRAPHの人($FD)とカナのチ($C1)をホスト側のキー変換から入力し、固有ROMの入力行とPRINTの出力へ届くことも確認した。
 - 窓の作成・120フレーム実行・終了コード0を確認した。窓での実キー入力は未検証。音、ディスク、ゲームは未実装。
 
 ## 実装
@@ -34,6 +35,7 @@ PowerShellから `.\scripts\test.ps1` を実行する。現在の試験は289件
 | `src/video.fs` | 640×200画像、パレット、スクロール、プレーン制御 |
 | `src/keyboard.fs` | 9ビットキーラッチ、ACK、メインIRQ/サブFIRQの切替 |
 | `src/host-keys.fs` | JIS位置対応、長押し、確定済みの操作キー |
+| `src/host-modes.fs` | GRAPH、カナ、制御文字の変換とカナ切り替え |
 | `src/player.fs`、`play.fs` | 窓、CLI、ヘッドレス画像保存、BASICテキストの自動入力 |
 | `src/cpu/` | 段階1の6809とCPUごとのページ表 |
 
@@ -46,8 +48,9 @@ PowerShellから `.\scripts\test.ps1` を実行する。現在の試験は289件
 - 127サイクルは初期の交代間隔。262回を1フレームとしており、正確な映像タイミングとゲーム互換性は後で検証する。
 - サブNMIは20msごと、HALT中は発生させない。HALT中のサブの経過サイクルは進め、再開後に停止期間の命令をまとめて実行しない。
 - 未実装I/Oは暫定FF。メインタイマー・音源・FDCは後続段階。キーの割り込み経路とBREAK/ATTENTIONの合成は実装した。タイマー追加時はメインIRQの全要因を合成する必要がある。
-- GRAPH/カナのコード表、タイマー解除、ブザー、FDC、FM音源カードの未確認点は `SOURCES.md` を参照。
-- 利用者の承認済み: PF1-PF10=F1-F10、F11=BREAK、Ctrl+F11=リセット、F12=終了。GRAPH、カナ、DUP、EL、CLS、INSは未決定・未割り当て。次の確認案は左Alt=GRAPH、右Alt=カナ、End=DUP、Ctrl+Delete=EL、Shift+Home=CLS、Ctrl+Backspace=INS。まだ実装しない。
+- GRAPH/カナのコード表は一次仕様書のp1-29〜34を画像として照合し実装した。タイマー解除、ブザー、FDC、FM音源カードの未確認点は `SOURCES.md` を参照。
+- 利用者の承認済み・実装済み: PF1-PF10=F1-F10、F11=BREAK、Ctrl+F11=リセット、F12=終了、左Alt=GRAPH、右Alt=カナ切り替え、End=DUP、Ctrl+Delete=EL、Shift+Home=CLS、Ctrl+Backspace=INS。
+- 長押しは最後のキーのみ。モードやShift変更で停止し、Ctrl+Shift+0/1で繰り返しを停止・再開する。1フレーム内で同時に押された複数キーの時系列は取得できず、その場合はスキャンコード順で扱う。
 - リセット時は自動入力を停止する。Ctrl+F11を押し続けたときに毎フレームリセットしないよう、押下状態を保持する。自動入力はReadyだけで開始せず、サブへの入力要求も確認する。先頭文字欠落の原因とLISTの数値型記号については `SOURCES.md` に記録した。
 - 通常の文字キーは位置で対応させる。InsertとCapsLockは使わない。他エミュレーターのコードを取り込まない。
 

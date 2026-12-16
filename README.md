@@ -19,10 +19,18 @@ sigma play.fs --help
 | F11 | BREAK |
 | Ctrl＋F11 | リセット。ファイルからの自動入力も停止 |
 | F12 | 終了 |
+| 左Alt | 押している間GRAPHモード |
+| 右Alt | カナモードの切り替え。再度押すと英数へ戻る |
+| End | DUP |
+| Ctrl＋Delete | EL |
+| Shift＋Home | CLS |
+| Ctrl＋Backspace | INS |
 | Shift、Ctrl | 文字の切り替え、制御文字 |
 | Esc、Tab、Backspace、Enter、Home、Delete、矢印 | 同名のFM-7キー |
 
-InsertとCapsLockは使わない。GRAPH、カナ、DUP、EL、CLS、INSのPC側割り当ては未決定なので、現在は未割り当て。
+InsertとCapsLockは使わない。モードの優先順位はCtrl、GRAPH、カナ、英数の順。GRAPHではShiftの有無で文字を変えない。カナではShift付きの文字が定義されていないキーからは文字を出さない。
+
+長押しでは最後に押したキーだけを繰り返す。モードやShiftを変えると繰り返しを止める。Ctrl＋Shift＋0で繰り返しを停止し、Ctrl＋Shift＋1で再開する。複数キーを同じフレーム内で押した場合の時間順序は取得できないため、その場合はスキャンコード順で処理する。
 
 ## ヘッドレスでの確認
 
