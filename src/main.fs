@@ -1,0 +1,40 @@
+\ FM-7 main address space. FM7emu (MIT). See docs/SOURCES.md.
+VARIABLE BASIC-VISIBLE
+VARIABLE MAIN-IRQ-MASK
+: BASIC-ROM-ON ( -- ) BASIC-ROM $80 $7C MAP-ROM TRUE BASIC-VISIBLE ! ;
+: BASIC-ROM-OFF ( -- ) CPU-RAM @ $8000 + $80 $7C MAP-RAM FALSE BASIC-VISIBLE ! ;
+: MAIN-IO-READ ( address -- byte )
+ DUP $FF00 >= IF DUP $FFE0 >= IF CPU-RAM @ + ELSE $FE00 - BOOT-ROM + THEN C@ EXIT THEN
+ DUP $FC00 $FD00 WITHIN IF
+  DUP $FC80 < IF CPU-RAM @ + C@ ELSE
+   SUB-HALTED @ IF $FC80 - SHARED-RAM + C@ ELSE DROP $FF THEN THEN EXIT THEN
+ CASE
+  $FD00 OF 1 ENDOF \ high speed; no key pending (keyboard comes in stage 3)
+  $FD01 OF 0 ENDOF
+  $FD03 OF $FF ENDOF \ no IRQ device implemented in stage 2
+  $FD04 OF MAIN-ATTENTION @ IF $FE ELSE $FF THEN ATTENTION-ACK ENDOF
+  $FD05 OF SUB-STATUS 1 OR ENDOF \ 7032 boot_bas: bit0=1 means disk card absent
+  $FD0F OF BASIC-ROM-ON $FF ENDOF
+  \ Unimplemented ports use a provisional $FF, not a verified hardware value.
+  $FF SWAP
+ ENDCASE ;
+: MAIN-IO-WRITE ( byte address -- )
+ \ MAME fm7_mem: BASIC ROM overlays reads; writes always reach underlying RAM.
+ DUP $8000 $FC00 WITHIN IF CPU-RAM @ + C! EXIT THEN
+ DUP $FFE0 >= IF CPU-RAM @ + C! EXIT THEN
+ DUP $FC00 $FD00 WITHIN IF
+  DUP $FC80 < IF CPU-RAM @ + C! ELSE
+   SUB-HALTED @ IF $FC80 - SHARED-RAM + C! ELSE 2DROP THEN THEN EXIT THEN
+ CASE
+  $FD02 OF MAIN-IRQ-MASK ! ENDOF
+  $FD05 OF SUB-CONTROL! ENDOF
+  $FD0F OF DROP BASIC-ROM-OFF ENDOF
+  SWAP DROP
+ ENDCASE ;
+: MAIN-MEMORY-RESET ( -- )
+ MAIN-CPU CPU-SWITCH BUS-RESET CPU-RAM @ 65536 ERASE
+ 0 MAIN-IRQ-MASK ! BASIC-ROM-ON $FC 2 MAP-IO BOOT-ROM $FE 1 MAP-ROM $FF 1 MAP-IO
+ ['] MAIN-IO-READ IO-READ-XT ! ['] MAIN-IO-WRITE IO-WRITE-XT !
+ \ MAME fm7.cpp fm7_mem: FFE0-FFFF RAM; MACHINE_START(fm7) seeds FFFE=FE00.
+ \ Compatibility initialization: the physical reset-vector circuitry is unverified.
+ $FE00 $FFFE WRITE16 ;
