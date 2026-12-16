@@ -70,7 +70,8 @@ VARIABLE TYPE-INPUT-REQUESTED
  ."   --help          Show this help" CR
  ." Keys by JIS position; PF1-PF10: F1-F10. F11: BREAK, Ctrl+F11: reset, F12: quit." CR
  ." Reset stops text-file input." CR
- ." Insert/CapsLock unused. GRAPH, kana, DUP, EL, CLS, INS are not assigned yet." CR ;
+ ." Left Alt: GRAPH; right Alt: kana toggle; End: DUP; Ctrl+Delete: EL." CR
+ ." Shift+Home: CLS; Ctrl+Backspace: INS. Insert/CapsLock unused." CR ;
 : PLAYER-NUMBER ( address length -- n )
  S>NUMBER? 0= IF PLAYER-ARG-ERROR THROW THEN
  DROP DUP 1 < IF PLAYER-ARG-ERROR THROW THEN ;
@@ -107,7 +108,7 @@ VARIABLE TYPE-INPUT-REQUESTED
  \ Drain text events: emulated keys are read by physical position, not host text layout.
  BEGIN INKEY -1 <> WHILE REPEAT
  WINDOW-CLOSES PLAYER-CLOSE-COUNT @ <> IF TRUE PLAYER-STOP ! THEN
- WINDOW-FOCUSED? IF HOST-KEYS-READ ELSE HOST-KEYS-RESET THEN
+ WINDOW-FOCUSED? IF HOST-KEYS-READ ELSE HOST-KEYS-UNFOCUS THEN
  HOST-EXIT-REQUEST @ IF TRUE PLAYER-STOP ! THEN
  HOST-RESET-REQUEST @ IF PLAYER-RESET THEN ;
 : PLAYER-LOOP ( -- )
