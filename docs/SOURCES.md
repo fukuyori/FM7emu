@@ -150,6 +150,12 @@
 
 ## 移植元と検証用の資料
 
+段階5のFDC転送はMB8876A/77Aデータシートを参照した。先頭の書き込みDRQを3バイト時間以内に処理しない場合の中止と、途中で取り逃したバイトを0にする詳細は、互換コントローラーの[WD FD179X-01、1979年10月](https://bitsavers.trailing-edge.com/components/westernDigital/FD179X-01_Data_Sheet_Oct1979.pdf)のWRITE SECTOR手順を参考にした。実機一致を検証したものではなく、回転ギャップとwrite gateはセクター等間隔の近似に含まれる。
+
+CPU拡張IRQについては、一次仕様書p1-8がFD02 bit4をMFD、FD03 bit3を拡張要因と記載し、p1-74が本体バスA12の*IRQと外部ディスク端子4の*INTRQを別々に記載するが、相互配線までは確認できなかった。MAMEのfdc_intrq_wはFD1Fへ返すフラグを保持するだけでCPU IRQへ接続していない。7032のディスクBIOSもIRQ/FIRQをマスクしてFD1Fをポーリングする。実機で未接続とは断定せず、今回のCPU外部IRQ接続は保留した。対応済みのINTRQポーリングと区別する。
+
+D88パーサーは指定済みのPC8801emuからMIT表示を維持して移植した。`licenses/PC8801emu-MIT.txt` を同梱する。MAMEやQUASI88は形式上の事実の参照であり、C/C++コードは取り込んでいない。
+
 | 資料 | ライセンス | 使い方 |
 |---|---|---|
 | Chris Marrin `cmarrin/6809` の `MC6809.cpp`, `MC6809.h` | MIT | 6809 の移植のもと。表示は `licenses/cmarrin-6809-MIT.txt` |

@@ -2,14 +2,18 @@
 \ FM7emu (MIT). The 6809 core is ported from the emulator of Chris Marrin (MIT), see src/cpu/6809.fs.
 REQUIRE-EXTENSION
 BASE @ DECIMAL
+INCLUDE src/d88.fs
 VOCABULARY FM7
 ALSO EXTENSION ALSO FM7 DEFINITIONS
 INCLUDE src/cpu/bus.fs
 INCLUDE src/cpu/6809.fs
 INCLUDE src/rom.fs
+INCLUDE src/disks.fs
 INCLUDE src/shared.fs
 INCLUDE src/keyboard.fs
 INCLUDE src/timer.fs
+INCLUDE src/fdc.fs
+INCLUDE src/fdc-transfer.fs
 INCLUDE src/video.fs
 INCLUDE src/psg.fs
 INCLUDE src/beep.fs

@@ -1,6 +1,9 @@
-# 引継ぎ(2026-12-16 段階4完了)
+# 引継ぎ(2026-12-16 段階5、交換画面の実キー確認待ち)
 
 ## 現状
+
+- 段階5の2D D77/D88読み書き、2ドライブ、連結イメージ選択、CLI指定・別フォルダー保存、Ctrl+F1/F2交換画面を実装した。F-BASIC V3.0L10で起動・FILES・LOADに加え、コピー上のSAVE→NEW→LOAD→RUNと、別プロセスで保存イメージを再読込して80235を確認。元ファイルは変更していない。最新の試験は2417件とCPUTESTが合格。交換画面の描画・状態処理・保持キー・救済保存は自動確認済みだが、新しい交換操作の実キーは利用者確認待ち。`MANUAL_TEST.md` の追加3項目を使う。
+- 利用者がV3.3はFM77AV用と確認したため、V3.3の起動エラー調査は今回のFM-7対象から外した。過去の停止ログは `DISKS.md` に残す。READ TRACK/WRITE TRACK、FORMAT、CPU外部IRQの配線再現、ゲーム互換性は未確認・未対応を含む。FD1FでのDRQ/INTRQポーリングは対応済み。
 
 - 段階0・1に続き、段階2「メモリー、共有RAM、HALT/BUSY、ブート、ROM照合」を実装し検証した。
 - tqueの親は #1872。段階2は #2799、子タスクは #2814 ROM照合、#2815 メモリー、#2816 統合・起動検証。番号は振り直されることがあるので開始前に再照合する。
@@ -52,7 +55,7 @@ PowerShellから `.\scripts\test.ps1` を実行し397件合格(basic 11、cpu 16
 
 - 127サイクルは初期の交代間隔。262回を1フレームとしており、正確な映像タイミングとゲーム互換性は後で検証する。
 - サブNMIは20msごと、HALT中は発生させない。HALT中のサブの経過サイクルは進め、再開後に停止期間の命令をまとめて実行しない。
-- 未実装I/Oは暫定FF。FDCは後続段階。キーとタイマーのIRQ、BREAK/ATTENTIONのFIRQを合成した。FDC追加時は拡張IRQも合成する必要がある。
+- 未実装I/Oは暫定FF。FDCは読み取り接続まで実装途中。キーとタイマーのIRQ、BREAK/ATTENTIONのFIRQを合成した。FDCのINTRQはFD1Fで読めるが、CPU拡張IRQは未接続。
 - GRAPH/カナのコード表は一次仕様書のp1-29〜34を画像として照合し実装した。タイマー解除、ブザー、FDC、FM音源カードの未確認点は `SOURCES.md` を参照。
 - 利用者の承認済み・実装済み: PF1-PF10=F1-F10、F11=BREAK、Ctrl+F11=リセット、F12=終了、左Alt=GRAPH、右Alt=カナ切り替え、End=DUP、Ctrl+Delete=EL、Shift+Home=CLS、Ctrl+Backspace=INS。
 - 長押しは最後のキーのみ。モードやShift変更で停止し、Ctrl+Shift+0/1で繰り返しを停止・再開する。1フレーム内で同時に押された複数キーの時系列は取得できず、その場合はスキャンコード順で扱う。
@@ -62,7 +65,11 @@ PowerShellから `.\scripts\test.ps1` を実行し397件合格(basic 11、cpu 16
 
 ## 資料・資産
 
-ROMの名前とCRC32は `ROMS.md`。`roms/` と `disks/` はGit除外。disksには利用者が置いたZIPがあるが、今回内容は読んでいない。ROMとゲームをGitHubや配布物に含めない。
+- 2026-12-16: 追加指定の `disks/[OS] F-BASIC v3.3 L20 (FM77AV).d77` は348848バイト、種類0x00(2D)、保護なし。80トラック項目・1280セクター、各256バイトで、全セクターステータス0。実装中の `DISK-OPEN` でイメージ0をドライブ0へ読み込み、全セクター検証と取り外しが終了コード0で成功した(`build/check-fbasic33.fs`)。ファイル名のバージョン・機種表記は内容の動作保証ではなく、FM-7での起動とBASICのバージョンは未確認。起動検証の候補にする。元ファイルは変更していない。
+
+- 2026-12-16: 利用者指定の `disks/F-BASIC V3.4L21 System Disk (1988)(Fujitsu)(JP).zip` を確認。D77が1個で、ラベルは `F-BASIC3.4 L21`、701360バイト、ヘッダーの種類は0x10(2DD)、書き込み保護0x10。全161トラック項目・2576セクターのデータ範囲を確認し、`disks/fbasic-v34l21.d77` にコピーを展開した。ZIPは変更していない。現在のドライブ実装は種類0x00(2D)のみ受け付けるため、このイメージの起動は未検証。2DDを理由に対象機種を拡張する判断はしていない。種類の値は https://boukichi.github.io/HuDisk/DISK.html を参照。
+
+ROMの名前とCRC32は `ROMS.md`。`roms/` と `disks/` はGit除外。利用者が置いたZIPの確認結果は上記を参照。ROMとゲームをGitHubや配布物に含めない。
 
 指定済み参照先: `D:/home/source/asm/7032AltROMs`、`D:/home/source/c/6809`、`D:/home/source/cpp/flexemu`、`D:/home/source/forth/PC8801emu`、`D:/home/source/forth/C64emu`。Web資料の調査は許可済み。6809移植元はcmarrin/6809(MIT)。flexemuのcputestは検証専用でGPLコードを取り込まない。FM音源の流用予定部分にはBSD-3-Clauseがある。
 
