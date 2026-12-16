@@ -76,6 +76,7 @@ VARIABLE TYPE-INPUT-REQUESTED
  ."   --frames N      Stop after N frames" CR
  ."   --type FILE     Type ASCII at Ready or the F-BASIC disk setup prompt" CR
  ."   --mute          Disable host sound output (headless always has no device)" CR
+ ."   --trace-disk-ui Legacy option; accepted without tracing" CR
  ."   --png FILE      Save the final 640x200 image" CR
  ."   --scale N       Window scale, 1-3 (default: 1; 640x400)" CR
  ."   --help          Show this help" CR
@@ -88,6 +89,7 @@ VARIABLE TYPE-INPUT-REQUESTED
  S>NUMBER? 0= IF PLAYER-ARG-ERROR THROW THEN
  DROP DUP 1 < IF PLAYER-ARG-ERROR THROW THEN ;
 : PLAYER-OPTION ( address length -- )
+ 2DUP S" --trace-disk-ui" COMPARE 0= IF 2DROP EXIT THEN
  2DUP S" --disk0" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-DISK0 PLAYER-PATH! EXIT THEN
  2DUP S" --disk1" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-DISK1 PLAYER-PATH! EXIT THEN
  2DUP S" --image0" COMPARE 0= IF 2DROP NEXT-ARG 0 PLAYER-IMAGE! EXIT THEN
