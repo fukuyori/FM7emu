@@ -8,6 +8,7 @@ INCLUDE src/cpu/bus.fs
 INCLUDE src/cpu/6809.fs
 INCLUDE src/rom.fs
 INCLUDE src/shared.fs
+INCLUDE src/keyboard.fs
 INCLUDE src/main.fs
 INCLUDE src/sub.fs
 INCLUDE src/machine.fs
