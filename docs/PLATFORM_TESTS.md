@@ -39,6 +39,31 @@ wsl -d Ubuntu --exec wish build/tk-linux-check.tcl
 
 ## 次の準備案
 
-FM7emuの基準はSigma 0.15.3全部入り。両ホストの既存版を置き換える前に、許可済み共有先のFM7emu専用フォルダーへ検証用ランタイムとソースを分けて配置する案を推奨する。Linuxは全部入りZIP、macOSは公式PKGの内容を検証用に展開する方法を準備し、既存配置へのインストールは別に判断する。ランタイム・ソースの配置は読み取り目的の環境調査とは別の作業なので、実施前にレモンへ確認する。
+FM7emuの基準はSigma 0.15.3全部入り。作業規則13で共有先の読み書きは許可済みのため、その範囲で検証専用ランタイムを配置した。Linuxは全部入りZIPとSHA256を照合して展開、macOSは公式PKGをインストールせず展開した。両方の実行ファイルで0.15.3を確認。既存のインストールは変更していない。実際の試験は、その後レモンが指定した各OSのFM7emuチェックアウトで実施した。
 
 [Sigma 0.15.3の公式配布物](https://github.com/fukuyori/ForthSigma/releases/tag/v0.15.3)にはLinux x86_64の全部入りZIPとmacOS universal PKGがある。[同版の導入案内](https://github.com/fukuyori/ForthSigma/blob/v0.15.3/README.ja.md)はmacOSでHomebrewのTcl/Tkを使い、システムの8.5を避けるよう説明している。既存の9.1.0で検証してから追加導入の要否を決める。FM7emuのREADMEの8.6表記は、9.1.0で動作確認した結果を得てから見直す。
+
+## 指定チェックアウトでの検証結果
+
+両方のチェックアウトは開始時HEAD `62d6bdc`、Git差分なし。既存のROM・ディスクはなかったため、Git除外を確認し、私有共有先から検証用コピーを配置した。原本を上書きしていない。試験後もGit差分なし、使用したROM・ディスクの前後SHA256一致。
+
+| 検証 | Linux | macOS |
+|---|---|---|
+| 検証用Sigma | 0.15.3 | 0.15.3、共通includeを別途指定する回避策あり |
+| Tcl/Tk | 8.6.17 | Homebrew 9.1.0 |
+| 自動試験 | tests内21ファイル・2477件合格、スキップなし | 音源20、設定画面連携34、マシン16、BASIC演奏8、ディスクBASIC5、保存16の計99件合格 |
+| Tk単独の非表示画面試験 | WSLで21件。ホストでは上記連携試験に含まれる | 21件合格 |
+| ネイティブ窓 | 5フレーム・ミュートで起動終了、終了0・stderr空 | 同左 |
+| BASICヘッドレス | 700フレーム、LIST・RUN80235・LINE後のReady、PNG生成 | 同左 |
+
+Linuxの自動試験はXvfbを使用。ネイティブ窓の試験はログインセッションのDISPLAY/XAUTHORITY等を取得して実行し、Xvfbでの合格と区別した。両OSのPNGは各384293バイト。PNGの生成と、実画面の見た目・物理キー・ダイアログの手操作・聴取の確認は別の検証であり、後者は各OSの検証タスクで続ける。
+
+ライブラリの検索設定は環境変数FPATHではなく、Forthの `FPATH PATH+ ディレクトリ` を使う。実行は `<sigma> -e 'FPATH PATH+ <同版include>' tests/sound.fs` のように行った。標準入力方式では読み込みエラーでも終了0になる場合があったため、最終試験はファイル引数と合格件数の出力で判定した。初期診断の検索設定失敗を最終合格には数えていない。
+
+証拠は私有共有先FM7emu/fm7-20261218T044109配下のlinux/validation.json、linux/player-results.json、macos/final-test-results.json、macos/player-results.jsonと各ログ。ROM・ディスク・生成画像はGitに含めない。
+
+## macOS PKGのライブラリ未同梱
+
+公式PKGのPayloadとBOMには実行ファイルと文書しかなく、`include/ym2149.fs` は存在しなかった。[v0.15.3のPKG作成スクリプト](https://github.com/fukuyori/ForthSigma/blob/v0.15.3/scripts/sign-and-notarize-macos.sh#L265-L280)も実行ファイルと文書だけをコピーしており、includeの配置処理がない。同版のLinux公式ZIPの共通includeを検索パスに加えることで上記試験を実行できた。macOS PKG単体の問題が解消したとは扱わない。
+
+レモンの依頼により、原因・再現結果・回避策・配布物での受入試験案を[Sigma Issue #8](https://github.com/fukuyori/ForthSigma/issues/8)へ登録した。Sigma本体や配布処理の修正は今回行っていない。

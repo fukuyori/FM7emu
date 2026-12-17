@@ -47,7 +47,7 @@ sigma play.fs --disk0 'disks/F-BASIC V3.0L10 System Disk (1982)(Fujitsu)(JP).d77
 
 Ctrl＋F1／F2で2ドライブの設定画面を開く。「ディスクを選んで挿入…」（挿入済みなら「別のディスクに交換…」）でD77／D88を選んで「開く」を押すと、読み込み成功後に挿入状態とパスを表示する。別のInsert操作は不要。キャンセルや読み込み失敗では現在のディスクを保持する。連結ファイルは「収録ディスク」から選び、番号は1始まりで表示する。ファイルや収録ディスクの交換後は読み取り専用へ戻る。
 
-設定画面とファイル選択はSigma標準のTcl/Tk連携とttkを使い、PowerShellやWindows Formsには依存しない。Tcl/Tk 8.6の実行環境が必要。Sigmaの `TCL-PROGRAM`／`SIGMA_WISH` の設定またはPATHから起動する。WindowsではTcl/Tk 8.6.18で検証し、Linux/macOSの表示は未検証。
+設定画面とファイル選択はSigma標準のTcl/Tk連携とttkを使い、PowerShellやWindows Formsには依存しない。Tcl/Tkの実行環境が必要。Sigmaの `TCL-PROGRAM`／`SIGMA_WISH` の設定またはPATHから起動する。WindowsはTcl/Tk 8.6.18、Linuxは8.6.17、macOSはHomebrew 9.1.0で設定画面の自動試験を確認した。Linux/macOSでは窓の起動終了も確認した。macOSのSigma 0.15.3 PKGは共通ライブラリの別途指定が必要だったため、[検証結果と配布物の問題](docs/PLATFORM_TESTS.md)を参照。各OSの実キー操作・見た目・聴取は引き続き検証する。
 
 設定中はエミュレーターを一時停止する。「取り出す」は未保存分を保存して取り外す。「設定画面を閉じる」かEscで戻る。起動後に初めてディスクを入れた場合はCtrl＋F11で再起動する。設定画面にリセットボタンは置かない。
 

@@ -22,6 +22,9 @@
 
 ### タスクと作業状態
 
+- レモンがLinux `/home/fuk/source/forth/FM7emu`、macOS `/Users/fuk/source/forth/FM7emu` を指定し、そのHEAD62d6bdc・cleanなチェックアウトで検証した。共有先への読み書きは作業規則13で許可済みとして検証用Sigma0.15.3を配置。両ホストの既存Sigmaは更新していない。Linuxは自動試験2477件（21ファイル、スキップなし）、macOSは主要6試験99件合格。両OSで5フレームのミュート窓起動終了と700フレームのBASIC/PNG生成に成功。ROM・ディスクの前後SHA256一致、Git差分なし。実キー・実画面の見た目・ダイアログの手操作・聴取の確認は各OSタスクで続ける。
+- macOS PKGには共通includeが同梱されていない。Payload/BOMと作成スクリプトで確認し、レモンの依頼でSigma Issue #8（https://github.com/fukuyori/ForthSigma/issues/8）へ登録した。macOS試験は同じ0.15.3のLinux公式ZIP由来の共通includeをForthのFPATHへ追加する回避策を使って合格したもの。PKG単体が修正済みとは扱わない。詳細はPLATFORM_TESTS.md。旧「共有への配置許可待ち」は解消し、#2972・#2973の配置作業を実施した。
+
 - 音量比較にレモンから「よくなった」と報告あり。V15での聴こえ方の改善を確認済み。本体ゲインは変更していない。各OS検証環境の確認へ進み、#2970（Linux）と#2971（macOS）を登録した。WSL UbuntuのTcl/Tk 8.6.17で非表示画面試験21件合格。PATHにSigmaなし。共有先に過去のSSH接続候補があるが、今回の接続利用は確認が必要。詳細はPLATFORM_TESTS.md。各OSの本体・実操作検証は継続する。
 - その後、レモンが両ホストへの読み取り目的のSSH接続を承認。両方の接続に成功し、既存Sigmaは0.15.2、LinuxはTcl 8.6.17、macOSは標準8.5.9とHomebrew 9.1.0を確認した。TCL/TCL-EVALはGRAPHICS語彙を読み込むと両方で定義済み。FM7emu基準のSigma 0.15.3を共有先に検証専用で配置する案を準備し、その書き込み・展開は未実施。macOSは既存Homebrew版Tcl/Tkで先に検証する。詳細と公式導入案内の根拠はPLATFORM_TESTS.md。
 
