@@ -46,8 +46,12 @@
 | $FD0F | R/W | 読み出しで ROM、書き込みで RAM |
 | $FD18〜$FD1D | R/W | FDC のステータス / コマンド、トラック、セクター、データ、ヘッド、ドライブ |
 | $FD1F | R | bit7 DRQ、bit6 IRQ |
+| $FD20 / $FD21 | W | 漢字ROMの16ビット行アドレスの上位 / 下位 |
+| $FD22 / $FD23 | R | 指定行の左 / 右8ドット。ROM内のバイト位置は行アドレス×2 / ×2+1 |
 | $FD37 | W | マルチページ。bit6〜4 表示の禁止(G/R/B)、bit2〜0 書き込みの禁止(G/R/B)。禁止したプレーンを読むと $FF |
 | $FD38〜$FD3F | W | パレット 8 本。各 3 ビット(bit2 G、bit1 R、bit0 B)。リセット時は恒等変換 |
+
+漢字ROMポートは、7032AltROMs `src/7tbasic3/common/7t_deffn.inc` の説明と[MAMEのFM-7ポート説明](https://github.com/mamedev/mame/blob/master/src/mame/fujitsu/fm7.cpp#L1045-L1096)で追加照合した。128KiBを16ビットの行アドレスで参照し、左右を読んでもアドレスを加算しない。FM7emuでは任意のROMファイルを読み、リセットでラッチを0に戻す。MAMEのコードは取り込んでいない。
 
 ### PSG [SS p.1-47, p.1-49〜1-51]
 

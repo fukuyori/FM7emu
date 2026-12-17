@@ -106,3 +106,23 @@ Windowsでは実際のGame Pack 1のZIPも読み取り専用で1200フレーム�
 Windows・Linux・macOSそれぞれで、既存キー入力95件・設定画面連携34件・ZIP画面連携16件の計145件が合格。Ctrl＋F1の長押し防止・画面終了後の保持キー同期、Ctrl＋F2で設定画面要求が出ないこととPF2入力を確認した。TkでControl-F1の割り当てがありControl-F2が空であること、実行した--helpからCtrl＋F2が除かれたことも確認した。ZIP全体試験2528件を再実行した結果とは区別する。
 
 Linux/macOSは変更なしのHEAD888c02cへ同一パッチを適用し、指定ランタイムとincludeで検証した。証拠は共有先 `FM7emu/ctrl-f1-2984` のパッチ・manifestと各OSのresults.json・ログ。
+
+## 任意の漢字ROM対応（#2987）
+
+同じ実装パッチでWindows・Linux・macOSを検証した。Linux/macOSは指定チェックアウトのHEADbda2b5f・変更なしを確認し、共有manifestとパッチSHA256を照合してから適用した。
+
+| 確認 | 3OSの結果 |
+|---|---|
+| 全体試験 | 各24ファイル・2555件合格、スキップなし。漢字ROM試験27件を追加 |
+| 原本の漢字ROM | present=true、CRC62402AC9、リセット後ラッチ0 |
+| 漢字ROMなし | present=false、既存ROM状態を残さず起動 |
+| 7032の漢字ROM | present=true、CRC3EBFCFA4、ラッチ0 |
+| BASIC | 漢字ROMなし・7032の両方で700フレーム、RUN80235 |
+| Game Pack 1 | 1200フレームのメニューPNGが仮接続診断の期待画像とSHA256一致 |
+| ネイティブ窓 | Linux/macOSで5フレーム・ミュート起動終了、終了0 |
+
+Linux/macOSのcanonical roms/fm7にはkanji.romがなかったため、既存ファイルへ上書きせず原本の私有コピーを新規配置した。配置前からあったROM・ディスクは前後SHA256一致。Windowsの原本も変更していない。確認用ZIPは各repoのbuild/gamepack1-check.zipへ配置した。既存のSigma・音量設定は変更していない。
+
+独立レビューでも読込順序・不正ROM時の古い状態の消去・I/O境界に不整合は見つからなかった。権限エラー・CLOSE失敗の経路はコード上の確認であり、実際に権限やデバイス故障を発生させた試験ではない。実ゲームの操作・音声は今回のメニュー描画の確認と区別する。
+
+証拠は私有共有先 `FM7emu/kanji-2987` のmanifest・kanji.patch・各OSの結果JSONとログ。原本/漢字ROMなし/7032の試験ROMセットと期待画像もこの私有共有先だけに置き、Gitには含めない。

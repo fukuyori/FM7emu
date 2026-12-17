@@ -6,6 +6,8 @@ FORTH/Σ 0.15.3 全部入り版で動かすFM-7エミュレーター。BASIC、�
 
 利用者が用意したROMを `roms/fm7/` に置き、リポジトリのルートで実行する。対応する名前とCRC32は [docs/ROMS.md](docs/ROMS.md) を参照。
 
+漢字ROMを使うソフトには、同じフォルダーへ `kanji.rom`（128KiB）を置く。サイズとCRC32が一致した場合に自動で読み込む。ファイルなしでも通常のBASICは起動できる。Game Pack 1の英字・日本語メニューはこのROMの字形を使う。
+
 ```powershell
 sigma play.fs
 sigma play.fs --help
