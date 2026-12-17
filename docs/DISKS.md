@@ -78,6 +78,8 @@ F-BASIC V3.4L21のZIP内イメージは2DD（種類0x10）のため、現在の2
 
 ## 実装と制約
 
+Game Pack 1の白い文字枠は、診断で漢字ROMを仮接続するとメニュー文字になることを確認した。漢字ROM機能は現在のPLANでは対象外のため、本体への対応追加は未決定。[ゲーム調査結果](GAME_COMPATIBILITY.md)を参照。
+
 対応済みはD77/D88の範囲検証、連結イメージ選択、2Dの2ドライブ管理、MB8877のType I・単一/複数セクター読み書き・READ ADDRESS・DRQ期限切れ・完了INTRQ・強制割り込み、FD18～FD1FとCPUスケジューラーの接続。媒体の世代番号で交換後の古いポインターを参照しない。元ファイルは許可前には変更しない。
 
 書き込みの実用試験では、Git除外のbuildへV3.0L10のコピーを作り、そのコピーだけ保護を解除した。BASICで10 PRINT 12345+67890を入力し、SAVE"ROKUTEST"→NEW→LOAD"ROKUTEST"→LIST→RUNで80235を確認。`--save-dir0 build/fbasic-write-export` へ出力した後、新しいプロセスでそのdisk.d77を開き、LOAD→LIST→RUNで同じ80235を確認した。元のdisks内ファイルは変更していない。
