@@ -41,7 +41,22 @@ V3.0L10の手元のイメージは書き込み保護あり。上記はそのま�
 
 ## ZIPの選択とD77/D88への保存
 
-新しいZIP操作の実マウス確認用。自作の1ファイル入りZIPは `build/zui-one.zip`、複数ファイル入りZIPは `build/zui-many.zip`。`sigma tests/disk-zip-ui.fs` で生成する。これらは小さい人工媒体なのでBASIC起動用には使わない。実際の起動・保存は、利用者が用意したFM-7用2Dディスクの試験用ZIPコピーで確認する。
+新しいZIP操作の実マウス確認用。今回のWindows・Linux・macOSの指定作業フォルダーには、実際に起動できる試験用F-BASICのZIPを用意した。
+
+| ファイル | 用途 |
+|---|---|
+| `build/fbasic-zip-ui-check.zip` | 1ファイル入り。自動読込と起動・保存の確認 |
+| `build/fbasic-zip-ui-many.zip` | 2ファイル入り。一覧・選択・取消の確認 |
+
+指定作業フォルダーで次を実行し、ディスク数とファイル数の2つの質問へそれぞれ `2` を入力する。
+
+```sh
+sigma play.fs --disk0 build/fbasic-zip-ui-check.zip
+```
+
+このZIPからの起動とBASICの計算結果38259まで、3OSで実行確認した。Readyになったら、以下の画面操作を確認する。これらのZIPは私有データを含む試験用コピーでGit除外。`disks/system.zip` は以前の説明用の名前であり、配布・作成済みのファイルではない。
+
+自作の人工媒体 `build/zui-one.zip`・`build/zui-many.zip` は `sigma tests/disk-zip-ui.fs` で生成する自動試験用で、BASIC起動には使わない。
 
 1. Ctrl＋F1/F2で設定画面を開き、1ファイル入りZIPを選ぶ。読み取り専用で挿入され、ZIPのパスとZIP内のファイル名が表示されることを確認する。
 2. 複数ファイル入りZIPを選ぶ。一覧が出たら一度キャンセルし、元のディスクを保持することを確認する。再度開いて別の項目を選び、「選んで挿入」で選択したファイルが表示されることを確認する。

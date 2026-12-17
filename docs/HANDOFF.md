@@ -22,6 +22,8 @@
 
 ### タスクと作業状態
 
+- ZIP実操作確認#2983の案内で例示名disks/system.zipをそのまま実行できるように提示してしまい、レモンから-514の報告があった。例示名と明示して案内を訂正し、3OSの各指定repoのbuildへ起動可能なfbasic-zip-ui-check.zip（1ファイル）とfbasic-zip-ui-many.zip（2ファイル）を用意した。コピーのハッシュを照合し、1ファイルZIPでBASIC起動・計算結果38259まで3OSで確認した。実行コマンドと質問への回答2/2はMANUAL_TEST.mdへ記載。ZIPは私有の試験用コピーなのでGit除外。画面の実操作確認は引き続きレモン待ち。
+
 - ZIP対応#2978を実装。レモンが方式1を選択したため、ZIP内のD77/D88が1つなら自動、複数なら一覧選択とし、書き込み許可時に新規D77/D88保存先を一度選んで以後そこへ自動保存する。元ZIPは変更しない。CLIは--disk0/1 FILEでZIPを指定、複数候補は--member0/1 N、連結内部は従来の--image0/1 N。既存保存先への上書きは拒否する。
 - #2979コア、#2980Tcl画面、#2981自動試験、#2982接続・統合を分担し、tque更新とGit操作はメインが実施。Windows/Linux/macOS各23files・2528件合格（ZIP35・画面連携16追加）。3OSで実ROM ZIP→別D77 SAVE/NEW/LOAD/RUN80235、別process readonly再LOAD/RUN80235、ZIP直接指定のnative窓5frames mute終了0。元ZIP/ROM/ディスクSHA一致。Linux/macOSは指定repoに同じ検証パッチを適用した。詳しい証拠はPLATFORM_TESTS.mdとDISKS.md。
 - 残るZIP画面の実マウス操作・使い勝手と必要な調整は#2983。MANUAL_TEST.mdのZIP5項目をレモンに確認してもらう。自動試験の成功を実操作の確認済みと扱わない。ZIPを含まないカセット形式の対応は依然範囲外。ゲーム互換性#2953/#2977と各OSの実キー・聴取確認も継続する。
