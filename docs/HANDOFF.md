@@ -22,6 +22,9 @@
 
 ### タスクと作業状態
 
+- レモンはSigmaの次版でincludeがインストールされると説明。次版PKG単体の再検証を#2975に登録した。さらに指定されたmacOS ForthSigma（HEAD77fd3a7・clean）から検証共有先へincludeとライセンス25ファイルをコピーし、SHA256一致を確認した。こちらだけをFPATHに指定し音源・設定画面・BASIC演奏・保存の78件とミュート窓5フレームが合格。コピー元・既存Sigmaは変更なし。出所と詳細はPLATFORM_TESTS.md、作業は#2976。
+- ゲーム調査#2953ではZIP内の形式を棚卸しし、Game Pack1・HydlideII・Wizardry1がD77、残るゲームZIPはT77と確認。GamePack1を診断用コピーで1200フレーム読み取り専用起動しFDCerror0だが、タイトル判読はできず、画面・CPU・I/Oログ調査を#2977へ登録した。ゲーム動作確認済みとは扱わない。その後レモンがZIPからの直接読込実装を依頼し、#2978を登録。現行本体にはZIP読込処理がなく、ゲーム診断は別途展開したコピーで行った。ZIP複数メンバーの選択と書込保存先を決めてから実装する。
+
 - レモンがLinux `/home/fuk/source/forth/FM7emu`、macOS `/Users/fuk/source/forth/FM7emu` を指定し、そのHEAD62d6bdc・cleanなチェックアウトで検証した。共有先への読み書きは作業規則13で許可済みとして検証用Sigma0.15.3を配置。両ホストの既存Sigmaは更新していない。Linuxは自動試験2477件（21ファイル、スキップなし）、macOSは主要6試験99件合格。両OSで5フレームのミュート窓起動終了と700フレームのBASIC/PNG生成に成功。ROM・ディスクの前後SHA256一致、Git差分なし。実キー・実画面の見た目・ダイアログの手操作・聴取の確認は各OSタスクで続ける。
 - macOS PKGには共通includeが同梱されていない。Payload/BOMと作成スクリプトで確認し、レモンの依頼でSigma Issue #8（https://github.com/fukuyori/ForthSigma/issues/8）へ登録した。macOS試験は同じ0.15.3のLinux公式ZIP由来の共通includeをForthのFPATHへ追加する回避策を使って合格したもの。PKG単体が修正済みとは扱わない。詳細はPLATFORM_TESTS.md。旧「共有への配置許可待ち」は解消し、#2972・#2973の配置作業を実施した。
 

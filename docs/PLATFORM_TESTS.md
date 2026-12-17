@@ -67,3 +67,13 @@ Linuxの自動試験はXvfbを使用。ネイティブ窓の試験はログイ�
 公式PKGのPayloadとBOMには実行ファイルと文書しかなく、`include/ym2149.fs` は存在しなかった。[v0.15.3のPKG作成スクリプト](https://github.com/fukuyori/ForthSigma/blob/v0.15.3/scripts/sign-and-notarize-macos.sh#L265-L280)も実行ファイルと文書だけをコピーしており、includeの配置処理がない。同版のLinux公式ZIPの共通includeを検索パスに加えることで上記試験を実行できた。macOS PKG単体の問題が解消したとは扱わない。
 
 レモンの依頼により、原因・再現結果・回避策・配布物での受入試験案を[Sigma Issue #8](https://github.com/fukuyori/ForthSigma/issues/8)へ登録した。Sigma本体や配布処理の修正は今回行っていない。
+
+その後、レモンから「次のバージョンではインストールされます」と説明があった。次版のPKG単体でincludeの配置と読み込みを再検証するタスク#2975を登録した。次版の公開・インストール完了を確認した結果ではない。
+
+## 指定されたmacOSソースからライブラリをコピー（#2976）
+
+レモンの指示で、macOSのForthSigma作業ツリー（HEAD `77fd3a73136f2636afa42274c7ceba9cdcc8c4a2`、Git差分なし）から、検証用共有先の `macos/source-library/` へinclude全体・LICENSE・THIRD_PARTY_NOTICES.mdの計25ファイルをコピーした。全ファイルのコピー元とのSHA256一致を確認し、出所とハッシュは `source-library/provenance.json` に保存した。コピー元とグローバルインストールは変更していない。
+
+以降のmacOS追加試験では、このコピー先だけをFPATHへ追加し、Linux ZIPのincludeは指定していない。音源20・設定画面連携34・BASIC演奏8・保存16の計78件合格、ミュート窓5フレームも終了0。ROM・ディスクの前後SHA256一致、指定FM7emuとコピー元のGit状態・HEADは不変。`ym2149.fs` と `ym2149-levels.fs` は先のLinux ZIP由来と同一だった。
+
+証拠は共有内 `macos/source-library-results.json` と各 `source-library-*.log`。これもライブラリを別途配置した回避策での結果であり、次版PKG単体の受入結果とは区別する。
