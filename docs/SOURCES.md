@@ -150,7 +150,7 @@
 
 ## 移植元と検証用の資料
 
-Windowsのディスク選択は[MicrosoftのOpenFileDialog資料](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/openfiledialog-component-overview-windows-forms)を参照し、Windows標準のダイアログをWindows PowerShellから呼ぶ。初期パスはソースへ埋め込まず環境変数で渡し、選択結果はUTF-8のstdoutで受け取る。PowerShellの処理は自作で、同梱スクリプトやTcl/Tkは不要。
+現在の設定画面とファイル選択はSigma標準のTcl/Tk連携とttkを使う。実装は `src/disk-settings.tcl` と `src/disk-ui.fs`。Tcl/Tkの導入はSigmaのインストール案内に従う。旧方式では[MicrosoftのOpenFileDialog資料](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/openfiledialog-component-overview-windows-forms)を参照しWindows PowerShellから呼び出していたが、2026-12-17の本体接続でそのヘルパーと専用試験は削除した。この旧方式の資料は参照履歴として残す。
 
 段階5のFDC転送はMB8876A/77Aデータシートを参照した。先頭の書き込みDRQを3バイト時間以内に処理しない場合の中止と、途中で取り逃したバイトを0にする詳細は、互換コントローラーの[WD FD179X-01、1979年10月](https://bitsavers.trailing-edge.com/components/westernDigital/FD179X-01_Data_Sheet_Oct1979.pdf)のWRITE SECTOR手順を参考にした。実機一致を検証したものではなく、回転ギャップとwrite gateはセクター等間隔の近似に含まれる。
 
