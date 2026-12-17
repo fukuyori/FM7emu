@@ -83,7 +83,7 @@ VARIABLE TYPE-INPUT-REQUESTED
  ."   --help          Show this help" CR
  ." Keys by JIS position; PF1-PF10: F1-F10. F11: BREAK, Ctrl+F11: reset, F12: quit." CR
  ." Reset stops text-file input." CR
- ." Ctrl+F1: drive 0; Ctrl+F2: drive 1. Disk exchange pauses emulation." CR
+ ." Ctrl+F1: disk settings for both drives. Disk exchange pauses emulation." CR
  ." Left Alt: GRAPH; right Alt: kana toggle; End: DUP; Ctrl+Delete: EL." CR
  ." Shift+Home: CLS; Ctrl+Backspace: INS. Insert/CapsLock unused." CR ;
 : PLAYER-NUMBER ( address length -- n )

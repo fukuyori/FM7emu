@@ -330,7 +330,6 @@ proc ::fm7ui::create {{visible 0}} {
     wm protocol $window WM_DELETE_WINDOW ::fm7ui::request_close
     bind $window <Escape> {::fm7ui::request_close; break}
     bind $window <Control-F1> {focus .fm7disk.drives.d0.actions.choose; break}
-    bind $window <Control-F2> {focus .fm7disk.drives.d1.actions.choose; break}
     if {[lsearch -exact [font names] ::fm7ui::titleFont] < 0} {
         font create ::fm7ui::titleFont {*}[font actual TkDefaultFont]
     }
