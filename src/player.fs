@@ -70,7 +70,8 @@ VARIABLE TYPE-INPUT-REQUESTED
 : PLAYER-USAGE ( -- )
  ." Sigma FM-7" CR ." Usage: sigma play.fs [options]" CR
  ."   --roms DIR      ROM directory (default: roms/fm7)" CR
- ."   --disk0/1 FILE  Mount a 2D D77/D88 in drive 0/1 (default: read-only)" CR
+ ."   --disk0/1 FILE  Mount a 2D D77/D88 or ZIP in drive 0/1 (read-only)" CR
+ ."   --member0/1 N   Select D77/D88 file N in ZIP (0-based; single file is automatic)" CR
  ."   --image0/1 N    Select image N in a concatenated file (default: 0)" CR
  ."   --headless      Run without a window; requires --frames N" CR
  ."   --frames N      Stop after N frames" CR
@@ -92,6 +93,8 @@ VARIABLE TYPE-INPUT-REQUESTED
  2DUP S" --trace-disk-ui" COMPARE 0= IF 2DROP EXIT THEN
  2DUP S" --disk0" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-DISK0 PLAYER-PATH! EXIT THEN
  2DUP S" --disk1" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-DISK1 PLAYER-PATH! EXIT THEN
+  2DUP S" --member0" COMPARE 0= IF 2DROP NEXT-ARG 0 PLAYER-MEMBER! EXIT THEN
+  2DUP S" --member1" COMPARE 0= IF 2DROP NEXT-ARG 1 PLAYER-MEMBER! EXIT THEN
  2DUP S" --image0" COMPARE 0= IF 2DROP NEXT-ARG 0 PLAYER-IMAGE! EXIT THEN
  2DUP S" --image1" COMPARE 0= IF 2DROP NEXT-ARG 1 PLAYER-IMAGE! EXIT THEN
  2DUP S" --roms" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-ROMS PLAYER-PATH! EXIT THEN

@@ -4,6 +4,7 @@ namespace eval ::fm7ui {
     variable window .fm7disk
     variable eventCommand sigma_event
     variable fileDialogCommand tk_getOpenFile
+    variable savingDialogCommand tk_getSaveFile
     variable directoryDialogCommand tk_chooseDirectory
     variable confirmCommand tk_messageBox
     variable recovery 0
@@ -17,7 +18,7 @@ namespace eval ::fm7ui {
     variable closing 0
     foreach d {0 1} {
         set dirty($d) 0
-        set state($d) [dict create inserted 0 writable 0 name {} path {} labels {} index 0 busy 0]
+        set state($d) [dict create inserted 0 writable 0 name {} path {} labels {} index 0 busy 0 archive 0 member {}]
         set checked($d) 0
         set image($d) {}
         set errors($d) {}
@@ -60,6 +61,10 @@ proc ::fm7ui::render {drive} {
         $c.actions.choose configure -text "ディスクを選んで挿入…"
     }
     if {$busy} {$c.status configure -text "処理中…"}
+    if {$inserted && [dict get $s archive]} {
+        $c.member configure -text "ZIP内: [dict get $s member]"
+        grid $c.member
+    } else {grid remove $c.member}
     $c.actions.choose state [expr {$busy || $recovery ? "disabled" : "!disabled"}]
     foreach widget [list $c.actions.eject $c.actions.write] {
         $widget state [expr {$busy || !$inserted || $recovery ? "disabled" : "!disabled"}]
@@ -108,8 +113,16 @@ proc ::fm7ui::set_drive {drive inserted writable basename fullpath imageLabels i
         ($index < 0 || $index >= [llength $imageLabels])} {error "invalid image index"}
     set state($drive) [dict create inserted [expr {!!$inserted}] \
         writable [expr {$inserted && $writable ? 1 : 0}] name $basename \
-        path $fullpath labels $imageLabels index $index busy 0]
+        path $fullpath labels $imageLabels index $index busy 0 archive 0 member {}]
     set errors($drive) {}
+    render $drive
+}
+
+proc ::fm7ui::set_archive {drive isZip memberName} {
+    valid_drive $drive
+    variable state
+    dict set state($drive) archive [expr {!!$isZip}]
+    dict set state($drive) member $memberName
     render $drive
 }
 
@@ -120,10 +133,10 @@ proc ::fm7ui::request {operation drive args} {
     variable state
     variable errors
     if {[dict get $state($drive) busy]} {return}
-    if {$operation ni {insert write image eject rescue discard}} {return}
+    if {$operation ni {insert insertzip write writecopy image eject rescue discard}} {return}
     if {$recovery && $operation ni {rescue discard}} {return}
     if {$operation in {rescue discard} && (!$recovery || !$dirty($drive))} {return}
-    if {$operation ne "insert" && ![dict get $state($drive) inserted]} {return}
+    if {$operation ni {insert insertzip} && ![dict get $state($drive) inserted]} {return}
     dict set state($drive) busy 1
     set errors($drive) {}
     render $drive
@@ -137,7 +150,7 @@ proc ::fm7ui::choose {drive} {
     variable fileDialogCommand
     if {$recovery || [dict get $state($drive) busy]} {return}
     set options [list -parent $window -title "ドライブ$drive のディスクを挿入" \
-        -filetypes {{{D77 / D88 ディスク} {.d77 .d88 .D77 .D88}}} -multiple 0]
+        -filetypes {{{ディスク / ZIP} {.d77 .d88 .zip .D77 .D88 .ZIP}}} -multiple 0]
     set old [dict get $state($drive) path]
     if {$old ne "" && [file exists $old]} {
         lappend options -initialdir [file dirname $old] -initialfile [file tail $old]
@@ -155,9 +168,79 @@ proc ::fm7ui::choose {drive} {
 
 proc ::fm7ui::request_write {drive} {
     variable checked
+    variable state
+    variable recovery
+    variable window
+    variable savingDialogCommand
     set wanted $checked($drive)
+    if {$wanted && [dict get $state($drive) archive]} {
+        if {$recovery || [dict get $state($drive) busy]} {render $drive; return}
+        set initial [file tail [dict get $state($drive) member]]
+        if {[catch {{*}$savingDialogCommand -parent $window -title "書き込み先のディスクを保存" \
+            -initialfile $initial -defaultextension .d77 -confirmoverwrite 0 \
+            -filetypes {{{D77 / D88 ディスク} {.d77 .d88 .D77 .D88}}}} selected]} {
+            show_error $drive "保存先の選択画面を開けませんでした。"; return
+        }
+        if {$selected ne ""} {
+            if {[file exists $selected]} {
+                show_error $drive "既存のファイルには上書きできません。新しいファイル名を選んでください。"; return
+            }
+            request writecopy $drive [binary encode hex [encoding convertto utf-8 $selected]]
+        }
+        render $drive
+        return
+    }
     request write $drive $wanted
     render $drive
+}
+
+# The controller supplies filtered ZIP members; no filesystem extraction is done here.
+# Keep this dialog asynchronous so TCL-EVAL can return to the Forth event loop.
+proc ::fm7ui::choose_archive {drive fullpath memberNames {visible 1}} {
+    valid_drive $drive
+    variable window
+    variable recovery
+    if {$recovery} {return}
+    set dialog $window.archive
+    if {[winfo exists $dialog]} {destroy $dialog}
+    toplevel $dialog
+    wm withdraw $dialog
+    wm title $dialog "ZIP内のディスクを選択"
+    wm transient $dialog $window
+    ttk::label $dialog.note -text "挿入するディスクを選んでください。"
+    listbox $dialog.members -exportselection 0 -height 10 -width 60
+    foreach member $memberNames {$dialog.members insert end $member}
+    ttk::scrollbar $dialog.scroll -orient vertical -command [list $dialog.members yview]
+    $dialog.members configure -yscrollcommand [list $dialog.scroll set]
+    ttk::button $dialog.ok -text "選んで挿入" -command [list ::fm7ui::accept_archive $drive $fullpath]
+    ttk::button $dialog.cancel -text "キャンセル" -command ::fm7ui::cancel_archive
+    grid $dialog.note -row 0 -column 0 -columnspan 2 -sticky w -padx 12 -pady 10
+    grid $dialog.members -row 1 -column 0 -sticky nsew -padx {12 0}
+    grid $dialog.scroll -row 1 -column 1 -sticky ns -padx {0 12}
+    grid $dialog.cancel -row 2 -column 0 -sticky w -padx 12 -pady 12
+    grid $dialog.ok -row 2 -column 1 -sticky e -padx 12 -pady 12
+    grid columnconfigure $dialog 0 -weight 1
+    grid rowconfigure $dialog 1 -weight 1
+    wm protocol $dialog WM_DELETE_WINDOW ::fm7ui::cancel_archive
+    bind $dialog <Escape> {::fm7ui::cancel_archive; break}
+    bind $dialog.members <Double-Button-1> [list $dialog.ok invoke]
+    if {[llength $memberNames]} {$dialog.members selection set 0}
+    focus $dialog.members
+    if {$visible} {wm deiconify $dialog; update idletasks; grab $dialog}
+}
+
+proc ::fm7ui::cancel_archive {} {
+    variable window
+    set dialog $window.archive
+    if {[winfo exists $dialog]} {grab release $dialog; destroy $dialog}
+}
+
+proc ::fm7ui::accept_archive {drive fullpath} {
+    variable window
+    set selected [$window.archive.members curselection]
+    if {![llength $selected]} {return}
+    cancel_archive
+    request insertzip $drive [binary encode hex [encoding convertto utf-8 $fullpath]] [lindex $selected 0]
 }
 
 proc ::fm7ui::request_image {drive} {
@@ -181,6 +264,7 @@ proc ::fm7ui::set_recovery {active dirty0 dirty1} {
     variable dirty
     variable window
     set recovery [expr {!!$active}]
+    if {$recovery} {cancel_archive}
     set dirty(0) [expr {!!$dirty0}]
     set dirty(1) [expr {!!$dirty1}]
     foreach d {0 1} {render $d}
@@ -224,12 +308,14 @@ proc ::fm7ui::request_close {} {
     variable dirty
     if {$recovery && ($dirty(0) || $dirty(1))} {return}
     variable closing
+    cancel_archive
     if {!$closing} {set closing 1; emit close}
 }
 
 proc ::fm7ui::hide {} {
     variable window
     variable closing
+    cancel_archive
     if {[winfo exists $window]} {wm withdraw $window}
     set closing 0
 }
@@ -270,8 +356,10 @@ proc ::fm7ui::create {{visible 0}} {
         ttk::labelframe $c -text " ドライブ$d " -padding {14p 10p}
         ttk::label $c.status -text "未挿入"
         ttk::entry $c.path -state readonly -textvariable ::fm7ui::path($d) -width 54
+        ttk::label $c.member -wraplength 440p
         grid $c.status -row 0 -column 0 -sticky w
         grid $c.path -row 1 -column 0 -sticky ew -pady {8p 0}
+        grid $c.member -row 2 -column 0 -sticky ew -pady {4p 0}
         ttk::frame $c.images
         ttk::label $c.images.label -text "収録ディスク"
         ttk::combobox $c.images.choice -state readonly -textvariable ::fm7ui::image($d)
@@ -279,7 +367,7 @@ proc ::fm7ui::create {{visible 0}} {
         grid $c.images.label -row 0 -column 0 -padx {0 8p}
         grid $c.images.choice -row 0 -column 1 -sticky ew
         grid columnconfigure $c.images 1 -weight 1
-        grid $c.images -row 2 -column 0 -sticky ew -pady {8p 0}
+        grid $c.images -row 3 -column 0 -sticky ew -pady {8p 0}
         ttk::frame $c.actions
         ttk::button $c.actions.choose -style FM7.TButton -text "ディスクを選んで挿入…" -command [list ::fm7ui::choose $d]
         ttk::button $c.actions.eject -style FM7.TButton -text "取り出す" -command [list ::fm7ui::request eject $d]
@@ -289,16 +377,16 @@ proc ::fm7ui::create {{visible 0}} {
         grid $c.actions.eject -row 0 -column 1 -padx {8p 14p}
         grid $c.actions.write -row 0 -column 2 -sticky e
         grid columnconfigure $c.actions 2 -weight 1
-        grid $c.actions -row 3 -column 0 -sticky ew -pady {10p 0}
+        grid $c.actions -row 4 -column 0 -sticky ew -pady {10p 0}
         ttk::label $c.error -textvariable ::fm7ui::errors($d) -foreground #a52828 \
             -wraplength [expr {[font measure TkDefaultFont M] * 64}]
-        grid $c.error -row 4 -column 0 -sticky ew -pady {4p 0}
+        grid $c.error -row 5 -column 0 -sticky ew -pady {4p 0}
         ttk::frame $c.rescue
         ttk::button $c.rescue.save -style FM7.TButton -text "別の場所へ救出…" -command [list ::fm7ui::choose_rescue $d]
         ttk::button $c.rescue.discard -style FM7.TButton -text "変更を破棄して取り出す…" -command [list ::fm7ui::confirm_discard $d]
         grid $c.rescue.save -row 0 -column 0 -sticky w
         grid $c.rescue.discard -row 0 -column 1 -padx {8p 0}
-        grid $c.rescue -row 5 -column 0 -sticky ew -pady {4p 0}
+        grid $c.rescue -row 6 -column 0 -sticky ew -pady {4p 0}
         grid columnconfigure $c 0 -weight 1
         grid $c -row $d -column 0 -sticky ew -pady {8p 0}
         render $d
