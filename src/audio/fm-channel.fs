@@ -44,46 +44,51 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
 : FM-CHANNEL-FB-NEWER@ ( ch fm -- sample ) FM-CHANNEL FM-CH-FB-NEWER + @ ;
 : FM-CHANNEL-FB-IN@ ( ch fm -- sample ) FM-CHANNEL FM-CH-FB-IN + @ ;
 : FM-CHANNEL-CAPTURE-DUE? ( ch fm -- flag ) FM-CHANNEL FM-CH-FB-PENDING + @ 0<> ;
-: FM-CHANNEL-OP1-VALIDATED { ch fm | feedback modulation -- sample }
- ch fm FM-FEEDBACK@ TO feedback
+: FM-CHANNEL-OP1-VALIDATED { ch fm | feedback modulation record -- sample }
+ fm FM-CHANNELS + ch /FM-CHANNEL * + TO record
+ record 2 CELLS + @ TO feedback
  0 TO modulation
- feedback IF ch fm FM-CHANNEL-FB-OLDER@ ch fm FM-CHANNEL-FB-NEWER@ +
+ feedback IF record FM-CH-FB-OLDER + @ record FM-CH-FB-NEWER + @ +
   10 feedback - FM-FLOOR-SHIFT TO modulation THEN
- ch 0 fm FM-PHASE-INDEX@ modulation + ch 0 fm FM-OPERATOR-SAMPLE-VALIDATED ;
+ modulation ch 0 fm FM-OPERATOR-MODULATED-VALIDATED ;
 : FM-CHANNEL-OP1 ( ch fm -- sample )
  2DUP FM-CHANNEL-VALIDATE FM-CHANNEL-OP1-VALIDATED ;
 : FM-CHANNEL-MOD-PHASE ( phase modulation -- phase ) 1 FM-FLOOR-SHIFT + ;
 : FM-CHANNEL-MOD-SAMPLE { modulation ch slot fm -- sample }
  ch slot fm FM-PHASE-INDEX@ modulation FM-CHANNEL-MOD-PHASE ch slot fm FM-OPERATOR-SAMPLE-VALIDATED ;
-: FM-CHANNEL-ROUTE { ch fm | algorithm a b c d -- a b c d }
- ch fm FM-CHANNEL-VALIDATE ch fm FM-ALGORITHM@ TO algorithm
- ch fm FM-CHANNEL-OP1 TO a
+: FM-CHANNEL-MOD-SAMPLE-VALIDATED ( modulation ch slot fm -- sample )
+ >R >R >R 2/ R> R> R> FM-OPERATOR-MODULATED-VALIDATED ;
+: FM-CHANNEL-ROUTE-VALIDATED { ch fm | algorithm a b c d -- a b c d }
+ ch fm FM-ALGORITHM@ TO algorithm
+ ch fm FM-CHANNEL-OP1-VALIDATED TO a
  algorithm CASE
- 0 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE TO b
-      b ch 2 fm FM-CHANNEL-MOD-SAMPLE TO c
-      c ch 3 fm FM-CHANNEL-MOD-SAMPLE TO d ENDOF
- 1 OF 0 ch 1 fm FM-CHANNEL-MOD-SAMPLE TO b
-      a b + ch 2 fm FM-CHANNEL-MOD-SAMPLE TO c
-      c ch 3 fm FM-CHANNEL-MOD-SAMPLE TO d ENDOF
- 2 OF 0 ch 1 fm FM-CHANNEL-MOD-SAMPLE TO b
-      b ch 2 fm FM-CHANNEL-MOD-SAMPLE TO c
-      a c + ch 3 fm FM-CHANNEL-MOD-SAMPLE TO d ENDOF
- 3 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE TO b
-      0 ch 2 fm FM-CHANNEL-MOD-SAMPLE TO c
-      b c + ch 3 fm FM-CHANNEL-MOD-SAMPLE TO d ENDOF
- 4 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE TO b
-      0 ch 2 fm FM-CHANNEL-MOD-SAMPLE TO c
-      c ch 3 fm FM-CHANNEL-MOD-SAMPLE TO d ENDOF
- 5 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE TO b
-      a ch 2 fm FM-CHANNEL-MOD-SAMPLE TO c
-      a ch 3 fm FM-CHANNEL-MOD-SAMPLE TO d ENDOF
- 6 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE TO b
-      0 ch 2 fm FM-CHANNEL-MOD-SAMPLE TO c
-      0 ch 3 fm FM-CHANNEL-MOD-SAMPLE TO d ENDOF
- 7 OF 0 ch 1 fm FM-CHANNEL-MOD-SAMPLE TO b
-      0 ch 2 fm FM-CHANNEL-MOD-SAMPLE TO c
-      0 ch 3 fm FM-CHANNEL-MOD-SAMPLE TO d ENDOF
+ 0 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO b
+      b ch 2 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO c
+      c ch 3 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO d ENDOF
+ 1 OF 0 ch 1 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO b
+      a b + ch 2 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO c
+      c ch 3 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO d ENDOF
+ 2 OF 0 ch 1 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO b
+      b ch 2 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO c
+      a c + ch 3 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO d ENDOF
+ 3 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO b
+      0 ch 2 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO c
+      b c + ch 3 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO d ENDOF
+ 4 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO b
+      0 ch 2 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO c
+      c ch 3 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO d ENDOF
+ 5 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO b
+      a ch 2 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO c
+      a ch 3 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO d ENDOF
+ 6 OF a ch 1 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO b
+      0 ch 2 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO c
+      0 ch 3 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO d ENDOF
+ 7 OF 0 ch 1 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO b
+      0 ch 2 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO c
+      0 ch 3 fm FM-CHANNEL-MOD-SAMPLE-VALIDATED TO d ENDOF
  ENDCASE a b c d ;
+: FM-CHANNEL-ROUTE ( ch fm -- a b c d )
+ 2DUP FM-CHANNEL-VALIDATE FM-CHANNEL-ROUTE-VALIDATED ;
 : FM-CHANNEL-CLIP { value clipmax -- clamped }
  value clipmax NEGATE 1- MAX clipmax MIN ;
 : FM-CHANNEL-OUTPUT { rshift clipmax ch fm | algorithm a b c result -- raw }
@@ -96,6 +101,15 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
  result ;
 : FM-CHANNEL-RAW { ch fm -- raw } 0 32767 ch fm FM-CHANNEL-OUTPUT ;
 : FM-CHANNEL-SAMPLE ( ch fm -- raw ) FM-CHANNEL-RAW ;
+: FM-CHANNEL-NATIVE-SAMPLE { ch fm | algorithm a b c result -- raw op1 }
+ \ Native chip output uses rshift=0/clipmax=32767. Return the already computed
+ \ op1 alongside the mix so chip STEP can capture feedback without resampling.
+ ch fm FM-CHANNEL-ROUTE-VALIDATED TO result TO c TO b TO a
+ ch fm FM-ALGORITHM@ TO algorithm
+ algorithm 7 = IF result a + 32767 FM-CHANNEL-CLIP TO result THEN
+ algorithm 4 >= IF result b + 32767 FM-CHANNEL-CLIP TO result THEN
+ algorithm 5 >= IF result c + 32767 FM-CHANNEL-CLIP TO result THEN
+ result a ;
 : FM-CHANNEL-CAPTURE-CHECK { ch fm -- }
  ch fm FM-CHANNEL-VALIDATE ch fm FM-CHANNEL-CAPTURE-DUE? 0= IF FM-CHANNEL-SEQUENCE-ERROR THROW THEN ;
 : FM-CHANNEL-CAPTURE { ch fm | sample record -- }
@@ -105,6 +119,9 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
  \ CAPTURE-ALL has already checked every channel and pending flag. Channel
  \ captures are independent, so repeating those checks cannot add protection.
  ch fm FM-CHANNEL-OP1-VALIDATED TO sample
+ ch fm FM-CHANNEL TO record sample record FM-CH-FB-IN + ! 0 record FM-CH-FB-PENDING + ! ;
+: FM-CHANNEL-CAPTURE-SAMPLED { sample ch fm | record -- }
+ \ Internal STEP only: all channel/pending checks have completed before commits.
  ch fm FM-CHANNEL TO record sample record FM-CH-FB-IN + ! 0 record FM-CH-FB-PENDING + ! ;
 : FM-CHANNEL-CAPTURE-ALL { fm -- }
  3 0 DO I fm FM-CHANNEL-CAPTURE-CHECK LOOP

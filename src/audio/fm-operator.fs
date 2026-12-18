@@ -40,18 +40,24 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
 : FM-OPERATOR-ATTEN@ { ch slot fm -- attenuation }
  ch slot fm FM-EG-VALIDATE-OP
  ch slot fm FM-SSG-ATTEN@ ch slot fm FM-TL@ 3 LSHIFT + 1023 MIN ;
-: FM-OPERATOR-SAMPLE-VALIDATED { phase ch slot fm | record attenuation wave value -- signed14 }
- \ Internal channel path: ch/slot were checked before phase lookup. Read the
- \ same EG/inversion/TL fields once, without repeating operator/register checks.
- fm FM-OPERATORS + ch 4 * slot + /FM-OPERATOR * + TO record
+: FM-OPERATOR-SAMPLE-RECORD { phase record tl | attenuation wave value -- signed14 }
+ \ Internal validated path; caller supplies the operator record and 7-bit TL.
  record FM-OP-EG-ATTEN + @ TO attenuation
  attenuation 896 > IF 0 EXIT THEN
  record FM-OP-EG-INVERT + @ IF 512 attenuation - 1023 AND TO attenuation THEN
- slot 1 AND 3 LSHIFT slot 2 AND 1 LSHIFT + ch + 64 + fm + C@ 127 AND
- 3 LSHIFT attenuation + 1023 MIN TO attenuation
+ tl 3 LSHIFT attenuation + 1023 MIN TO attenuation
  phase FM-WAVE@ TO wave
  wave 32767 AND attenuation 2 LSHIFT + FM-ATTEN>VOLUME TO value
  wave 32768 AND IF value NEGATE ELSE value THEN ;
+: FM-OPERATOR-SAMPLE-VALIDATED { phase ch slot fm | record -- signed14 }
+ fm FM-OPERATORS + ch 4 * slot + /FM-OPERATOR * + TO record
+ phase record slot 1 AND 3 LSHIFT slot 2 AND 1 LSHIFT + ch + 64 + fm + C@ 127 AND
+ FM-OPERATOR-SAMPLE-RECORD ;
+: FM-OPERATOR-MODULATED-VALIDATED { modulation ch slot fm | record -- signed14 }
+ fm FM-OPERATORS + ch 4 * slot + /FM-OPERATOR * + TO record
+ record FM-OP-PHASE + @ 10 RSHIFT 1023 AND modulation + record
+ slot 1 AND 3 LSHIFT slot 2 AND 1 LSHIFT + ch + 64 + fm + C@ 127 AND
+ FM-OPERATOR-SAMPLE-RECORD ;
 : FM-OPERATOR-SAMPLE { phase ch slot fm | wave value -- signed14 }
  ch slot fm FM-OPERATOR-QUIET? IF 0 EXIT THEN
  phase FM-WAVE@ TO wave
