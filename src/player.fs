@@ -85,19 +85,22 @@ VARIABLE TYPE-INPUT-REQUESTED
  ."   --mute          Disable host sound output (headless always has no device)" CR
  ."   --no-fm         Disable the FM sound card (default: enabled)" CR
  ."   --fm            Enable the FM sound card explicitly" CR
+ ."   --keypad-joystick Use keypad directions, 0/decimal buttons (default: numeric)" CR
  ."   --trace-disk-ui Legacy option; accepted without tracing" CR
  ."   --png FILE      Save the final 640x200 image" CR
  ."   --scale N       Window scale, 1-3 (default: 1; 640x400)" CR
  ."   --help          Show this help" CR
  ." Keys by JIS position; PF1-PF10: F1-F10. F11: BREAK, Ctrl+F11: reset, F12: quit." CR
  ." Reset stops text-file input." CR
- ." Ctrl+F1: disk and tape settings. Media exchange pauses emulation." CR
+ ." Ctrl+F1: media and gamepad settings. Settings pause emulation." CR
  ." Left Alt: GRAPH; right Alt: kana toggle; End: DUP; Ctrl+Delete: EL." CR
- ." Shift+Home: CLS; Ctrl+Backspace: INS. Insert/CapsLock unused." CR ;
+ ." Shift+Home: CLS; Ctrl+Backspace: INS. Insert/CapsLock unused." CR
+ ." Keypad joystick: 8/2/4/6 directions, 7/9/1/3 diagonals, 5 neutral, 0/decimal buttons." CR ;
 : PLAYER-NUMBER ( address length -- n )
  S>NUMBER? 0= IF PLAYER-ARG-ERROR THROW THEN
  DROP DUP 1 < IF PLAYER-ARG-ERROR THROW THEN ;
 : PLAYER-OPTION ( address length -- )
+ 2DUP S" --keypad-joystick" COMPARE 0= IF 2DROP TRUE HOST-KEYPAD-JOYSTICK ! EXIT THEN
  2DUP S" --no-fm" COMPARE 0= IF 2DROP FALSE FM-CARD-PRESENT ! EXIT THEN
  2DUP S" --fm" COMPARE 0= IF 2DROP TRUE FM-CARD-PRESENT ! EXIT THEN
  2DUP S" --tape-realtime" COMPARE 0= IF 2DROP FALSE PLAYER-TAPE-FAST ! EXIT THEN
@@ -218,6 +221,7 @@ DEFER PLAYER-FOCUSED? ( -- flag ) ' WINDOW-FOCUSED? IS PLAYER-FOCUSED?
 : PLAYER-RUN ( -- )
  PLAYER-HEADLESS @ PLAYER-LIMIT @ 0= AND IF PLAYER-ARG-ERROR THROW THEN
  PLAYER-ROMS PLAYER-PATH@ ROM-LOAD PLAYER-DISKS-OPEN FM7-POWER PLAYER-TAPE-OPEN HOST-KEYS-RESET
+ PAD-UI-STARTUP
  AUDIO-OPEN
  PLAYER-TYPE-PATH @ IF PLAYER-TYPE-PATH PLAYER-PATH@ TYPE-LOAD THEN
  PLAYER-LOOP PLAYER-DISKS-EXPORT ;

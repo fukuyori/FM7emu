@@ -1,0 +1,122 @@
+\ Approved keypad joystick mapping through production host polling. MIT.
+INCLUDE src/player.fs
+INCLUDE tests/check.fs
+ALSO GRAPHICS ALSO EXTENSION ALSO FM7 DEFINITIONS
+CREATE J-SCANS 256 ALLOT
+: J-SCAN? ( scan -- flag ) J-SCANS + C@ 0<> ;
+' J-SCAN? IS HOST-SCAN?
+: J-PRESS ( scan -- ) 1 SWAP J-SCANS + C! ;
+: J-RELEASE ( scan -- ) 0 SWAP J-SCANS + C! ;
+: J-RESET ( -- )
+ J-SCANS 256 ERASE KEY-RESET HOST-KEYS-RESET ;
+: J-TICKS ( n -- ) 0 ?DO HOST-KEYS-READ LOOP ;
+CREATE J-KEYS SC-KP-8 , SC-KP-2 , SC-KP-4 , SC-KP-6 ,
+ SC-KP-7 , SC-KP-9 , SC-KP-1 , SC-KP-3 , SC-KP-0 , SC-KP-PERIOD , SC-KP-5 ,
+CREATE J-BITS 1 , 2 , 4 , 8 , 5 , 9 , 6 , 10 , 16 , 32 , 0 ,
+CREATE J-ASCII 56 , 50 , 52 , 54 , 55 , 57 , 49 , 51 , 48 , 46 , 53 ,
+: J-NUMERIC ( -- )
+ 11 0 DO
+  J-RESET J-KEYS I CELLS + @ J-PRESS HOST-KEYS-READ
+  T{ HOST-JOYSTICK-STATE @ -> 0 }T
+  T{ KEY-PENDING @ KEY-LOW -> TRUE J-ASCII I CELLS + @ }T
+ LOOP ;
+T{ HOST-KEYPAD-JOYSTICK @ -> FALSE }T
+J-NUMERIC
+S" --keypad-joystick" PLAYER-OPTION
+T{ HOST-KEYPAD-JOYSTICK @ -> TRUE }T
+: J-MAPPING ( -- )
+ 11 0 DO
+  J-RESET J-KEYS I CELLS + @ J-PRESS HOST-KEYS-READ
+  T{ HOST-JOYSTICK-STATE @ KEY-PENDING @ -> J-BITS I CELLS + @ FALSE }T
+  100 J-TICKS
+  T{ HOST-JOYSTICK-STATE @ KEY-PENDING @ -> J-BITS I CELLS + @ FALSE }T
+  J-KEYS I CELLS + @ J-RELEASE HOST-KEYS-READ
+  T{ HOST-JOYSTICK-STATE @ KEY-PENDING @ -> 0 FALSE }T
+ LOOP ;
+J-MAPPING
+\ Simultaneous direction and both buttons are held, not repeated characters.
+J-RESET SC-KP-7 J-PRESS SC-KP-0 J-PRESS SC-KP-PERIOD J-PRESS HOST-KEYS-READ
+T{ HOST-JOYSTICK-STATE @ KEY-PENDING @ -> 53 FALSE }T
+SC-KP-5 J-PRESS HOST-KEYS-READ
+T{ HOST-JOYSTICK-STATE @ KEY-PENDING @ -> 48 FALSE }T
+SC-KP-5 J-RELEASE HOST-KEYS-READ
+T{ HOST-JOYSTICK-STATE @ -> 53 }T
+SC-KP-0 J-RELEASE HOST-KEYS-READ
+T{ HOST-JOYSTICK-STATE @ -> 37 }T
+\ Opposite directions cancel independently on each axis.
+J-RESET SC-KP-8 J-PRESS SC-KP-2 J-PRESS SC-KP-6 J-PRESS HOST-KEYS-READ
+T{ HOST-JOYSTICK-STATE @ -> 8 }T
+SC-KP-4 J-PRESS HOST-KEYS-READ
+T{ HOST-JOYSTICK-STATE @ -> 0 }T
+SC-KP-2 J-RELEASE HOST-KEYS-READ
+T{ HOST-JOYSTICK-STATE @ -> 1 }T
+\ Modifiers and Num Lock cannot alter the physical joystick mapping.
+J-RESET SC-LCTRL J-PRESS SC-LSHIFT J-PRESS SC-LALT J-PRESS
+ SC-NUMLOCKCLEAR J-PRESS TRUE HOST-KANA ! SC-KP-3 J-PRESS HOST-KEYS-READ
+T{ HOST-JOYSTICK-STATE @ KEY-PENDING @ -> 10 FALSE }T
+\ Losing focus / resetting releases all controls and retains the selected mode.
+HOST-KEYS-UNFOCUS
+T{ HOST-JOYSTICK-STATE @ HOST-KEYPAD-JOYSTICK @ -> 0 TRUE }T
+J-RESET SC-KP-0 J-PRESS HOST-KEYS-READ HOST-KEYS-RESET
+T{ HOST-JOYSTICK-STATE @ HOST-KEYPAD-JOYSTICK @ -> 0 TRUE }T
+\ Unmapped operators and Enter retain ordinary keyboard behavior.
+: J-KEY { scan code -- }
+ J-RESET scan J-PRESS HOST-KEYS-READ
+ T{ HOST-JOYSTICK-STATE @ KEY-PENDING @ KEY-LOW -> 0 TRUE code }T ;
+SC-KP-PLUS 43 J-KEY SC-KP-MINUS 45 J-KEY
+SC-KP-MULTIPLY 42 J-KEY SC-KP-DIVIDE 47 J-KEY
+SC-KP-ENTER 13 J-KEY SC-KP-EQUALS 61 J-KEY SC-KP-COMMA 44 J-KEY
+SC-A 97 J-KEY
+\ Mode changes cannot leave an old joystick press latched.
+J-RESET SC-KP-8 J-PRESS HOST-KEYS-READ
+FALSE HOST-KEYPAD-JOYSTICK ! HOST-KEYS-READ
+T{ HOST-JOYSTICK-STATE @ -> 0 }T
+J-NUMERIC
+\ Guest-visible YM2203 I/O: register7 selects PA input/PB output.
+: J-SELECT ( reg -- ) $FD16 FM-CARD-WRITE 3 $FD15 FM-CARD-WRITE ;
+: J-W! ( value reg -- ) J-SELECT $FD16 FM-CARD-WRITE 2 $FD15 FM-CARD-WRITE ;
+: J-R@ ( -- byte ) 14 J-SELECT 9 $FD15 FM-CARD-WRITE $FD16 FM-CARD-READ ;
+: J-PORT-RESET ( -- )
+ J-RESET TRUE FM-CARD-PRESENT ! FM-CARD-RESET $80 7 J-W! $2F 15 J-W! ;
+J-PORT-RESET
+T{ J-R@ -> $FF }T
+TRUE HOST-KEYPAD-JOYSTICK !
+J-PORT-RESET
+: J-GUEST-MAPPING ( -- )
+ 10 0 DO
+  J-RESET J-KEYS I CELLS + @ J-PRESS HOST-KEYS-READ
+  T{ J-R@ -> J-BITS I CELLS + @ $FF XOR }T
+ LOOP ;
+J-GUEST-MAPPING
+J-RESET SC-KP-7 J-PRESS SC-KP-0 J-PRESS SC-KP-PERIOD J-PRESS HOST-KEYS-READ
+T{ J-R@ -> $CA }T
+14 J-SELECT 1 $FD15 FM-CARD-WRITE
+T{ $FD16 FM-CARD-READ -> $CA }T
+\ Unattached port1 is released, common-high releases physical switches.
+$5F 15 J-W! T{ J-R@ -> $FF }T
+$7F 15 J-W! T{ J-R@ -> $FF }T
+$2F 15 J-W! T{ J-R@ -> $CA }T
+HOST-KEYS-UNFOCUS T{ J-R@ -> $FF }T
+\ Output-low pins force the two button inputs independently of held keys.
+$2E 15 J-W! T{ J-R@ -> $EF }T
+$2D 15 J-W! T{ J-R@ -> $DF }T
+$2C 15 J-W! T{ J-R@ -> $CF }T
+$5B 15 J-W! T{ J-R@ -> $EF }T
+$57 15 J-W! T{ J-R@ -> $DF }T
+$53 15 J-W! T{ J-R@ -> $CF }T
+$3C 15 J-W! T{ J-R@ -> $CF }T
+\ PB in input mode releases all output pins (port1, no forced buttons).
+$00 7 J-W! T{ J-R@ -> $FF }T
+\ PA output mode reads its own latch, never the joystick callback.
+$C0 7 J-W! $5A 14 J-W! T{ J-R@ -> $5A }T
+\ Card reset preserves callback binding, releases hardware outputs.
+FM-CARD-RESET T{ J-R@ -> $FF }T
+$80 7 J-W! $2F 15 J-W!
+J-RESET SC-KP-8 J-PRESS HOST-KEYS-READ T{ J-R@ -> $FE }T
+HOST-KEYS-RESET T{ J-R@ -> $FF }T
+FALSE FM-CARD-PRESENT ! T{ J-R@ -> $FF }T
+TRUE FM-CARD-PRESENT ! FM-CARD-RESET $80 7 J-W! $2F 15 J-W!
+J-RESET SC-KP-6 J-PRESS HOST-KEYS-READ T{ J-R@ -> $F7 }T
+FALSE HOST-KEYPAD-JOYSTICK ! HOST-KEYS-READ T{ J-R@ -> $FF }T
+T{ DEPTH -> 0 }T
+CHECK-DONE

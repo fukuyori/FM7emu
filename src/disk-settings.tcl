@@ -272,6 +272,7 @@ proc ::fm7ui::set_recovery {active dirty0 dirty1} {
     if {[winfo exists $window.footer]} {
         set blocked [expr {$recovery && ($dirty(0) || $dirty(1))}]
         $window.footer.close state [expr {$blocked ? "disabled" : "!disabled"}]
+        if {[winfo exists $window.footer.gamepad]} {$window.footer.gamepad state [expr {$recovery ? "disabled" : "!disabled"}]}
         $window.footer.notice configure -text [expr {$blocked ? "保存できませんでした。変更を別の場所へ救出するか、破棄してください。" : "設定中はエミュレーターを一時停止します。閉じると再開します。"}]
         schedule_fit
     }
@@ -317,6 +318,7 @@ proc ::fm7ui::hide {} {
     variable window
     variable closing
     cancel_archive
+    if {[llength [info commands ::fm7pad::dismiss]]} {::fm7pad::dismiss}
     if {[winfo exists $window]} {wm withdraw $window}
     set closing 0
 }
@@ -396,9 +398,11 @@ proc ::fm7ui::create {{visible 0}} {
     ttk::label $window.footer.rule -text "ディスクは挿入時・リセット時に読み取り専用に戻ります。"
     ttk::label $window.footer.notice -text "設定中はエミュレーターを一時停止します。閉じると再開します。" -wraplength 440p
     ttk::button $window.footer.close -style FM7.TButton -text "設定画面を閉じる" -command ::fm7ui::request_close
+    ttk::button $window.footer.gamepad -text "ゲームパッド設定…" -command ::fm7pad::open
     grid $window.footer.rule -row 0 -column 0 -columnspan 2 -sticky w
     grid $window.footer.notice -row 1 -column 0 -columnspan 2 -sticky w -pady {3p 12p}
     grid $window.footer.close -row 2 -column 1 -sticky e
+    grid $window.footer.gamepad -row 2 -column 0 -sticky w
     grid columnconfigure $window.footer 1 -weight 1
     grid $window.footer -row 3 -column 0 -sticky ew
     grid columnconfigure $window 0 -weight 1
