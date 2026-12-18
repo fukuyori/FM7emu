@@ -142,5 +142,19 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
   record FM-CH-FB-IN + @ record FM-CH-FB-NEWER + ! LOOP
  fm FM-CHANNEL-PREPARE fm FM-EG-CLOCK fm FM-PHASE-CLOCK-CACHED
  3 0 DO 1 I fm FM-CHANNEL FM-CH-FB-PENDING + ! LOOP ;
+: FM-CHANNEL-NATIVE-CAPTURE-CHECK { fm | record -- }
+ \ Native STEP uses only the fixed channel/operator indexes below. Bounds
+ \ checks cannot fail, but check every pending flag before committing feedback.
+ 3 0 DO fm FM-CHANNELS + I /FM-CHANNEL * + TO record
+  record FM-CH-FB-PENDING + @ 0= IF FM-CHANNEL-SEQUENCE-ERROR THROW THEN LOOP ;
+: FM-CHANNEL-CLOCK-NATIVE { fm | record -- }
+ \ Retain the all-channel sequence precheck before any state is changed.
+ 3 0 DO fm FM-CHANNELS + I /FM-CHANNEL * + TO record
+  record FM-CH-FB-PENDING + @ IF FM-CHANNEL-SEQUENCE-ERROR THROW THEN LOOP
+ 3 0 DO fm FM-CHANNELS + I /FM-CHANNEL * + TO record
+  record FM-CH-FB-NEWER + @ record FM-CH-FB-OLDER + !
+  record FM-CH-FB-IN + @ record FM-CH-FB-NEWER + ! LOOP
+ fm FM-CHANNEL-PREPARE fm FM-EG-CLOCK-VALIDATED fm FM-PHASE-CLOCK-CACHED
+ 3 0 DO 1 fm FM-CHANNELS + I /FM-CHANNEL * + FM-CH-FB-PENDING + ! LOOP ;
 PREVIOUS PREVIOUS PREVIOUS PREVIOUS PREVIOUS PREVIOUS DEFINITIONS
 BASE !

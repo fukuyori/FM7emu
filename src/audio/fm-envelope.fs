@@ -169,9 +169,55 @@ CREATE FM-EG-INCREMENT-TABLE
   attenuation attenuation 1+ increment * 15 + 4 RSHIFT -
  ELSE attenuation increment ch slot fm FM-SSG-EG-ENABLE? FM-SSG-LINEAR THEN
  operator FM-OP-EG-ATTEN + ! ;
-: FM-EG-CLOCK { fm | counter -- }
- fm FM-EG-VALIDATE fm FM-EG-COUNTER@ FM-EG-NEXT-COUNTER TO counter
+\ Internal CLOCK path: caller already checked all operators. The register
+\ decoder and SSG cycle arithmetic match the public guarded implementation.
+: FM-SSG-CYCLE-VALIDATED { config operator | attenuation mode stage restart -- restart }
+ config 8 AND 0= IF 0 operator FM-OP-EG-INVERT + ! FALSE EXIT THEN
+ operator FM-OP-EG-ATTEN + @ TO attenuation
+ attenuation 512 AND 0= IF FALSE EXIT THEN
+ config 7 AND TO mode operator FM-OP-EG-STAGE + @ TO stage FALSE TO restart
+ mode 1 AND IF
+  mode 2 RSHIFT mode 1 RSHIFT XOR 1 AND operator FM-OP-EG-INVERT + !
+  stage FM-EG-ATTACK <> IF
+   operator FM-OP-EG-INVERT + @ IF 512 ELSE 1023 THEN operator FM-OP-EG-ATTEN + !
+  THEN
+ ELSE
+  operator FM-OP-EG-INVERT + DUP @ mode 1 RSHIFT 1 AND XOR SWAP !
+  stage FM-EG-DECAY = stage FM-EG-SUSTAIN = OR TO restart
+  mode 2 AND 0= IF 0 operator FM-OP-PHASE + ! THEN
+ THEN
+ stage FM-EG-RELEASE = IF 1023 operator FM-OP-EG-ATTEN + ! THEN restart ;
+: FM-EG-OP-CLOCK-VALIDATED { counter ch slot fm operator config | stage rate shift scaled increment attenuation -- }
+ config operator FM-SSG-CYCLE-VALIDATED IF TRUE ch slot fm FM-EG-START-ATTACK THEN
+ counter 3 AND IF EXIT THEN
+ operator FM-OP-EG-STAGE + @ TO stage operator FM-OP-EG-ATTEN + @ TO attenuation
+ stage FM-EG-ATTACK = attenuation 0= AND IF FM-EG-DECAY TO stage THEN
+ stage FM-EG-DECAY = IF
+  attenuation ch slot fm FM-EG-SUSTAIN-LEVEL@ >= IF FM-EG-SUSTAIN TO stage THEN
+ THEN
+ stage operator FM-OP-EG-STAGE + !
+ stage FM-EG-ATTACK = IF ch slot fm FM-EG-ATTACK-RATE@ TO rate
+ ELSE stage FM-EG-DECAY = IF ch slot fm FM-EG-DECAY-RATE@ TO rate
+ ELSE stage FM-EG-SUSTAIN = IF ch slot fm FM-EG-SUSTAIN-RATE@ TO rate
+ ELSE stage FM-EG-RELEASE = IF ch slot fm FM-EG-RELEASE-RATE@ TO rate
+ ELSE EXIT THEN THEN THEN THEN
+ stage FM-EG-ATTACK = rate 62 >= AND IF EXIT THEN
+ rate 2 RSHIFT TO shift
+ counter 2 RSHIFT shift LSHIFT 4294967295 AND TO scaled
+ scaled 2047 AND IF EXIT THEN
+ rate scaled shift 11 MAX RSHIFT 7 AND FM-EG-INCREMENT@ TO increment
+ stage FM-EG-ATTACK = IF
+  attenuation attenuation 1+ increment * 15 + 4 RSHIFT -
+ ELSE attenuation increment config 8 AND 0<> FM-SSG-LINEAR THEN
+ operator FM-OP-EG-ATTEN + ! ;
+: FM-EG-CLOCK-VALIDATED { fm | counter operator config -- }
+ fm FM-EG-COUNTER@ FM-EG-NEXT-COUNTER TO counter
  counter fm FM-EG-COUNTER + !
- 3 0 DO 4 0 DO counter J I fm FM-EG-OP-CLOCK LOOP LOOP ;
+ 3 0 DO 4 0 DO
+  fm FM-OPERATORS + J 4 * I + /FM-OPERATOR * + TO operator
+  I 1 AND 3 LSHIFT I 2 AND 1 LSHIFT + J + 144 + fm + C@ TO config
+  counter J I fm operator config FM-EG-OP-CLOCK-VALIDATED
+ LOOP LOOP ;
+: FM-EG-CLOCK ( fm -- ) DUP FM-EG-VALIDATE FM-EG-CLOCK-VALIDATED ;
 PREVIOUS PREVIOUS PREVIOUS DEFINITIONS
 BASE !
