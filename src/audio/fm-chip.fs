@@ -22,8 +22,9 @@ ALSO PC88-FM ALSO PC88-FM-TABLES ALSO PC88-FM-CHANNEL ALSO PC88-FM-CHIP DEFINITI
   0 fm FM-CHANNEL-NATIVE-SAMPLE TO op0 TO sum
   1 fm FM-CHANNEL-NATIVE-SAMPLE TO op1 sum + TO sum
   2 fm FM-CHANNEL-NATIVE-SAMPLE TO op2 sum + FM-DAC-ROUNDTRIP TO sample
-  \ Preserve the all-channel precheck and commit only after every sample/DAC.
-  fm FM-CHANNEL-NATIVE-CAPTURE-CHECK
+  \ CLOCK-NATIVE prechecked all channels and set every pending flag. Sampling
+  \ and DAC are pure, so no pending flag can change before these commits.
+  \ A sample/DAC exception still exits before any feedback commit.
   op0 0 fm FM-CHANNEL-CAPTURE-SAMPLED
   op1 1 fm FM-CHANNEL-CAPTURE-SAMPLED
   op2 2 fm FM-CHANNEL-CAPTURE-SAMPLED sample
