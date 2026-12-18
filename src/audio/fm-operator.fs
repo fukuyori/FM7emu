@@ -49,21 +49,24 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
  phase FM-WAVE@ TO wave
  wave 32767 AND attenuation 2 LSHIFT + FM-ATTEN>VOLUME TO value
  wave 32768 AND IF value NEGATE ELSE value THEN ;
+\ The four physical operator-register groups have offsets 0,8,4,12. This tiny
+\ immutable decoder replaces repeated bit arithmetic in the native paths.
+CREATE FM-OPERATOR-TL-OFFSETS 0 , 8 , 4 , 12 ,
 : FM-OPERATOR-SAMPLE-VALIDATED { phase ch slot fm | record -- signed14 }
  fm FM-OPERATORS + ch 4 * slot + /FM-OPERATOR * + TO record
- phase record slot 1 AND 3 LSHIFT slot 2 AND 1 LSHIFT + ch + 64 + fm + C@ 127 AND
+ phase record slot CELLS FM-OPERATOR-TL-OFFSETS + @ ch + 64 + fm + C@ 127 AND
  FM-OPERATOR-SAMPLE-RECORD ;
 : FM-OPERATOR-MODULATED-VALIDATED { modulation ch slot fm | record -- signed14 }
  fm FM-OPERATORS + ch 4 * slot + /FM-OPERATOR * + TO record
  record FM-OP-PHASE + @ 10 RSHIFT 1023 AND modulation + record
- slot 1 AND 3 LSHIFT slot 2 AND 1 LSHIFT + ch + 64 + fm + C@ 127 AND
+ slot CELLS FM-OPERATOR-TL-OFFSETS + @ ch + 64 + fm + C@ 127 AND
  FM-OPERATOR-SAMPLE-RECORD ;
 : FM-OPERATOR-UNMODULATED-VALIDATED { ch slot fm | record -- signed14 }
  \ ROUTE's constant-zero branches need neither the modulation stack shuffle
  \ nor a signed half-shift. The operator, TL and waveform laws are unchanged.
  fm FM-OPERATORS + ch 4 * slot + /FM-OPERATOR * + TO record
  record FM-OP-PHASE + @ 10 RSHIFT 1023 AND record
- slot 1 AND 3 LSHIFT slot 2 AND 1 LSHIFT + ch + 64 + fm + C@ 127 AND
+ slot CELLS FM-OPERATOR-TL-OFFSETS + @ ch + 64 + fm + C@ 127 AND
  FM-OPERATOR-SAMPLE-RECORD ;
 : FM-OPERATOR-SAMPLE { phase ch slot fm | wave value -- signed14 }
  ch slot fm FM-OPERATOR-QUIET? IF 0 EXIT THEN

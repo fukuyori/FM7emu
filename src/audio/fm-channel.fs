@@ -58,7 +58,7 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
  ch slot fm FM-PHASE-INDEX@ modulation FM-CHANNEL-MOD-PHASE ch slot fm FM-OPERATOR-SAMPLE-VALIDATED ;
 : FM-CHANNEL-MOD-SAMPLE-VALIDATED ( modulation ch slot fm -- sample )
  >R >R >R 2/ R> R> R> FM-OPERATOR-MODULATED-VALIDATED ;
-: FM-CHANNEL-ROUTE-VALIDATED { ch fm | algorithm a b c d -- a b c d }
+: FM-CHANNEL-ROUTE-DETAIL { ch fm | algorithm a b c d -- a b c d algorithm }
  ch fm FM-ALGORITHM@ TO algorithm
  ch fm FM-CHANNEL-OP1-VALIDATED TO a
  algorithm CASE
@@ -86,7 +86,8 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
  7 OF ch 1 fm FM-OPERATOR-UNMODULATED-VALIDATED TO b
       ch 2 fm FM-OPERATOR-UNMODULATED-VALIDATED TO c
       ch 3 fm FM-OPERATOR-UNMODULATED-VALIDATED TO d ENDOF
- ENDCASE a b c d ;
+ ENDCASE a b c d algorithm ;
+: FM-CHANNEL-ROUTE-VALIDATED ( ch fm -- a b c d ) FM-CHANNEL-ROUTE-DETAIL DROP ;
 : FM-CHANNEL-ROUTE ( ch fm -- a b c d )
  2DUP FM-CHANNEL-VALIDATE FM-CHANNEL-ROUTE-VALIDATED ;
 : FM-CHANNEL-CLIP { value clipmax -- clamped }
@@ -102,13 +103,15 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
 : FM-CHANNEL-RAW { ch fm -- raw } 0 32767 ch fm FM-CHANNEL-OUTPUT ;
 : FM-CHANNEL-SAMPLE ( ch fm -- raw ) FM-CHANNEL-RAW ;
 : FM-CHANNEL-NATIVE-SAMPLE { ch fm | algorithm a b c result -- raw op1 }
- \ Native chip output uses rshift=0/clipmax=32767. Return the already computed
+ \ Native chip output uses rshift=0. Each operator is bounded by the immutable
+ \ power table maximum 8168, so four carriers stay within +/-32672 and the
+ \ fixed clip32767 cannot activate. Public arbitrary-clip OUTPUT is unchanged.
+ \ Return the already computed
  \ op1 alongside the mix so chip STEP can capture feedback without resampling.
- ch fm FM-CHANNEL-ROUTE-VALIDATED TO result TO c TO b TO a
- ch fm FM-ALGORITHM@ TO algorithm
- algorithm 7 = IF result a + 32767 FM-CHANNEL-CLIP TO result THEN
- algorithm 4 >= IF result b + 32767 FM-CHANNEL-CLIP TO result THEN
- algorithm 5 >= IF result c + 32767 FM-CHANNEL-CLIP TO result THEN
+ ch fm FM-CHANNEL-ROUTE-DETAIL TO algorithm TO result TO c TO b TO a
+ algorithm 7 = IF result a + TO result THEN
+ algorithm 4 >= IF result b + TO result THEN
+ algorithm 5 >= IF result c + TO result THEN
  result a ;
 : FM-CHANNEL-CAPTURE-CHECK { ch fm -- }
  ch fm FM-CHANNEL-VALIDATE ch fm FM-CHANNEL-CAPTURE-DUE? 0= IF FM-CHANNEL-SEQUENCE-ERROR THROW THEN ;
