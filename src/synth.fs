@@ -6,29 +6,54 @@ VARIABLE SYNTH-FM-SSG-DC
 DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
 : SYNTH-FLUSH ( -- )
  SYNTH-COUNT @ IF SYNTH-SAMPLES SYNTH-COUNT @ SYNTH-SINK 0 SYNTH-COUNT ! THEN ;
+[DEFINED] W! [IF]
+ CREATE SYNTH-ENDIAN 1 , SYNTH-ENDIAN C@ 1 = [IF]
+  : SYNTH-LE! ( sample address -- ) W! ;
+ [ELSE] : SYNTH-LE! ( sample address -- ) YM-LE! ; [THEN]
+[ELSE] : SYNTH-LE! ( sample address -- ) YM-LE! ; [THEN]
 : SYNTH-STORE ( sample -- )
  SYNTH-COUNT @ 4096 = IF SYNTH-FLUSH THEN
- SYNTH-SAMPLES SYNTH-COUNT @ 2* + YM-LE! 1 SYNTH-COUNT +! ;
-: SYNTH-TO { cpu-tick | target index raw sample sample-tick -- }
+ SYNTH-SAMPLES SYNTH-COUNT @ 2* + SYNTH-LE! 1 SYNTH-COUNT +! ;
+: SYNTH-PSG-TO { tick | steps -- }
+ YM-DIV @ tick YM-CYCLE @ - + 8 /MOD TO steps YM-DIV !
+ steps IF 3 0 DO steps I PSG-TONE-STEPS LOOP steps PSG-NOISE-STEPS steps PSG-ENVELOPE-STEPS THEN
+ tick YM-CYCLE ! ;
+: SYNTH-BATCH-READY? { target index sample-tick guarded -- flag }
+ target index <= index 0<= OR IF FALSE EXIT THEN
+ SYNTH-COUNT @ 0 4097 WITHIN 0= IF FALSE EXIT THEN
+ SYNTH-COUNT @ target index - + 4096 > IF FALSE EXIT THEN
+ YM-CYCLE @ 0< YM-SLOW @ OR YM-EVENT-INDEX @ YM-EVENT-COUNT @ <> OR IF FALSE EXIT THEN
+ PSG-SHORT-STATE? 0= IF FALSE EXIT THEN
+ FM-CARD-PRESENT @ IF
+  guarded 0= IF FALSE EXIT THEN
+  sample-tick FM-CARD-HZ 2000000 */ FM-CARD-CLOCK @ <> IF FALSE EXIT THEN
+  FM-CARD-BATCH-READY?
+ ELSE TRUE THEN ;
+: SYNTH-TO { cpu-tick | target index raw sample sample-tick fm-sample first fast guarded -- }
  cpu-tick 48000 2000000 */ TO target
+ TRUE TO first FALSE TO fast FALSE TO guarded
  BEGIN SYNTH-INDEX @ target < WHILE
   SYNTH-INDEX @ 1+ TO index
-  index PSG-HZ 48000 */ YM-CYCLE @ MAX PSG-TO
+  index PSG-HZ 48000 */ YM-CYCLE @ MAX fast IF SYNTH-PSG-TO ELSE PSG-TO THEN
   index 2000000 48000 */ TO sample-tick
   PSG-SAMPLE TO raw
   \ Simple DC blocker, followed by a fixed gain. This is not an analog speaker model.
   raw 16 LSHIFT SYNTH-DC @ - 1024 / SYNTH-DC +!
   raw SYNTH-DC @ 16 RSHIFT - 3 * 4 / TO sample
   FM-CARD-PRESENT @ IF
-   sample-tick FM-CARD-TO
-   FM-CARD-SSG-SAMPLE 3 / TO raw
+   fast IF sample-tick FM-CARD-RENDER-TO FM-CARD-RENDER-SAMPLE
+   ELSE
+    sample-tick FM-CARD-HZ 2000000 */ FM-CARD-CLOCK @ >= TO guarded
+    sample-tick FM-CARD-TO FM-CARD-SSG-SAMPLE FM-CARD-FM-SAMPLE
+   THEN TO fm-sample 3 / TO raw
    raw 16 LSHIFT SYNTH-FM-SSG-DC @ - 1024 / SYNTH-FM-SSG-DC +!
    \ Reserve card headroom without changing the base PSG/BEEP gain.
-   raw SYNTH-FM-SSG-DC @ 16 RSHIFT - 8 / FM-CARD-FM-SAMPLE 8 / +
+   raw SYNTH-FM-SSG-DC @ 16 RSHIFT - 8 / fm-sample 8 / +
    sample + TO sample
   THEN
   index sample-tick BEEP-SAMPLE sample +
   -32768 MAX 32767 MIN SYNTH-STORE index SYNTH-INDEX !
+  first IF FALSE TO first target index sample-tick guarded SYNTH-BATCH-READY? TO fast THEN
  REPEAT ;
 :NONAME ( -- ) CYCLES @ SYNTH-TO ; IS SOUND-SYNC
 : SYNTH-RESET ( -- )

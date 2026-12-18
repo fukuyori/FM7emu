@@ -82,15 +82,7 @@ DEFER FM-CARD-PORT-A-IN DEFER FM-CARD-PORT-B-IN
  phase OPH>INDEX + DUP @ steps + $FFFFFFFF AND SWAP !
  next phase OPH>NEXT-GRID + ! at phase OPH>NOW + !
  native IF 1 phase OPH>TICKS + +! THEN ;
-: FM-CARD-TO { maincycles | target due timer-due native-due ssg-clocks -- }
- FM-CARD-PRESENT @ 0= IF EXIT THEN
- maincycles FM-CARD-HZ 2000000 */ TO target
- target FM-CARD-CLOCK @ < IF EXIT THEN
- \ Public component guards remain unchanged; this owner checks once per batch.
- FM-CARD-PHASE OPH-CHECK DROP target FM-CARD-PHASE OPH-TIME-CHECK
- FM-CARD-TIMER OPT-MUTABLE DROP
- target FM-CARD-TIMER OPT>NOW + @ < IF OPT-TIME-ERROR THROW THEN
- FM-CARD-OPN OPN-CHECK DROP
+: FM-CARD-TO-INNER { target | due timer-due native-due ssg-clocks -- }
  FM-CARD-NATIVE-DUE @ TO native-due
  FM-CARD-TIMER-DUE @ TO timer-due
  FM-CARD-SSG-CLOCKS @ TO ssg-clocks
@@ -120,12 +112,30 @@ DEFER FM-CARD-PORT-A-IN DEFER FM-CARD-PORT-B-IN
  \ No timer is due: all due events, including CSM/IRQ callbacks, ran above.
  target FM-CARD-TIMER OPT>NOW + ! target FM-CARD-CLOCK !
  FM-CARD-TIMER OPT>STATUS + @ 3 AND FM-CARD-OPN OPN>STATUS + ! ;
+: FM-CARD-TO { maincycles | target due timer-due native-due ssg-clocks -- }
+ FM-CARD-PRESENT @ 0= IF EXIT THEN
+ maincycles FM-CARD-HZ 2000000 */ TO target
+ target FM-CARD-CLOCK @ < IF EXIT THEN
+ \ Public component guards remain unchanged; this owner checks once per batch.
+ FM-CARD-PHASE OPH-CHECK DROP target FM-CARD-PHASE OPH-TIME-CHECK
+ FM-CARD-TIMER OPT-MUTABLE DROP
+ target FM-CARD-TIMER OPT>NOW + @ < IF OPT-TIME-ERROR THROW THEN
+ FM-CARD-OPN OPN-CHECK DROP
+ target FM-CARD-TO-INNER ;
+\ Only the closed renderer batch calls this after its public first sample.
+: FM-CARD-RENDER-TO ( maincycles -- ) FM-CARD-HZ 2000000 */ FM-CARD-TO-INNER ;
+: FM-CARD-BATCH-CHECK ( -- )
+ FM-CARD-PHASE OPH-CHECK DROP FM-CARD-CLOCK @ FM-CARD-PHASE OPH-TIME-CHECK
+ FM-CARD-TIMER OPT-MUTABLE DROP
+ FM-CARD-TIMER OPT>NOW + @ FM-CARD-CLOCK @ <> IF OPT-TIME-ERROR THROW THEN
+ FM-CARD-TIMER OPT-NEXT-DUE 0>= IF OPT-STATE-ERROR THROW THEN
+ FM-CARD-OPN OPN-CHECK DROP FM-CARD-TONE SSG-CHECK DROP
+ FM-CARD-NOISE SSG-NOISE-CHECK DROP FM-CARD-ENVELOPE SSG-ENVELOPE-CHECK DROP ;
+: FM-CARD-BATCH-READY? ( -- flag ) ['] FM-CARD-BATCH-CHECK CATCH 0= ;
 : FM-CARD-NEXT ( -- maincycles )
  FM-CARD-PRESENT @ IF FM-CARD-DEADLINE @ ELSE 9223372036854775807 THEN ;
 : FM-CARD-FM-SAMPLE ( -- signed16 ) FM-CARD-PRESENT @ IF FM-CARD-DAC @ ELSE 0 THEN ;
-: FM-CARD-SSG-SAMPLE { | noise-bit envelope-level regs mixer volume total -- sum3 }
- FM-CARD-PRESENT @ 0= IF 0 EXIT THEN
- FM-CARD-OPN OPN-CHECK DROP FM-CARD-TONE SSG-CHECK DROP
+: FM-CARD-SSG-SAMPLE-INNER { | noise-bit envelope-level regs mixer volume total -- sum3 }
  FM-CARD-TONE SSG>REGS + @ TO regs
  \ Fixed zero volume is silent regardless of the running tone/noise counters.
  \ Include bit4 so envelope-controlled channels always take the normal path.
@@ -143,6 +153,13 @@ DEFER FM-CARD-PORT-A-IN DEFER FM-CARD-PORT-B-IN
    CELLS SSG-AMPLITUDES + @ total + TO total
   THEN
  LOOP total ;
+: FM-CARD-SSG-SAMPLE ( -- sum3 )
+ FM-CARD-PRESENT @ 0= IF 0 EXIT THEN
+ FM-CARD-OPN OPN-CHECK DROP FM-CARD-TONE SSG-CHECK DROP FM-CARD-SSG-SAMPLE-INNER ;
+: FM-CARD-RENDER-SAMPLE ( -- sum3 signed16 )
+ \ Internal renderer path immediately after FM-CARD-TO; component APIs keep
+ \ their own guards. Keep one presence check in case an IRQ observer toggled it.
+ FM-CARD-PRESENT @ IF FM-CARD-SSG-SAMPLE-INNER FM-CARD-DAC @ ELSE 0 0 THEN ;
 : FM-CARD-SAMPLE ( -- raw ) FM-CARD-FM-SAMPLE FM-CARD-SSG-SAMPLE + ;
 : FM-CARD-REGISTER! { value | reg now deadline -- }
  FM-CARD-OPN OPN-ADDRESS@ TO reg FM-CARD-CLOCK @ TO now
