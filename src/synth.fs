@@ -20,6 +20,9 @@ DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
  tick YM-CYCLE ! ;
 : SYNTH-BATCH-READY? { target index sample-tick guarded -- flag }
  target index <= index 0<= OR IF FALSE EXIT THEN
+ \ At 48 kHz the reduced ratios below multiply by at most 125*384.
+ \ Keep larger epochs on the full-width public arithmetic path.
+ target 9223372036854775807 48000 / > IF FALSE EXIT THEN
  SYNTH-COUNT @ 0 4097 WITHIN 0= IF FALSE EXIT THEN
  SYNTH-COUNT @ target index - + 4096 > IF FALSE EXIT THEN
  YM-CYCLE @ 0< YM-SLOW @ OR YM-EVENT-INDEX @ YM-EVENT-COUNT @ <> OR IF FALSE EXIT THEN
@@ -29,14 +32,18 @@ DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
   sample-tick FM-CARD-HZ 2000000 */ FM-CARD-CLOCK @ <> IF FALSE EXIT THEN
   FM-CARD-BATCH-READY?
  ELSE TRUE THEN ;
-: SYNTH-TO { cpu-tick | target index raw sample sample-tick fm-sample first fast guarded -- }
+: SYNTH-TO { cpu-tick | target index raw sample sample-tick fm-sample first fast guarded psg-zero -- }
  cpu-tick 48000 2000000 */ TO target
- TRUE TO first FALSE TO fast FALSE TO guarded
+ TRUE TO first FALSE TO fast FALSE TO guarded FALSE TO psg-zero
  BEGIN SYNTH-INDEX @ target < WHILE
   SYNTH-INDEX @ 1+ TO index
-  index PSG-HZ 48000 */ YM-CYCLE @ MAX fast IF SYNTH-PSG-TO ELSE PSG-TO THEN
-  index 2000000 48000 */ TO sample-tick
-  PSG-SAMPLE TO raw
+  fast IF
+   index 128 * 5 / YM-CYCLE @ MAX SYNTH-PSG-TO index 125 * 3 / TO sample-tick
+   psg-zero IF 0 ELSE PSG-SAMPLE THEN TO raw
+  ELSE
+   index PSG-HZ 48000 */ YM-CYCLE @ MAX PSG-TO index 2000000 48000 */ TO sample-tick
+   PSG-SAMPLE TO raw
+  THEN
   \ Simple DC blocker, followed by a fixed gain. This is not an analog speaker model.
   raw 16 LSHIFT SYNTH-DC @ - 1024 / SYNTH-DC +!
   raw SYNTH-DC @ 16 RSHIFT - 3 * 4 / TO sample
@@ -53,7 +60,12 @@ DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
   THEN
   index sample-tick BEEP-SAMPLE sample +
   -32768 MAX 32767 MIN SYNTH-STORE index SYNTH-INDEX !
-  first IF FALSE TO first target index sample-tick guarded SYNTH-BATCH-READY? TO fast THEN
+  first IF FALSE TO first target index sample-tick guarded SYNTH-BATCH-READY? TO fast
+   fast IF
+    \ A closed batch cannot change these registers or the level table.
+    8 YM-R@ 9 YM-R@ OR 10 YM-R@ OR 31 AND 0= YM-LEVELS @ 0= AND TO psg-zero
+   THEN
+  THEN
  REPEAT ;
 :NONAME ( -- ) CYCLES @ SYNTH-TO ; IS SOUND-SYNC
 : SYNTH-RESET ( -- )
