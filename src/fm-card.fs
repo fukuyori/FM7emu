@@ -70,10 +70,27 @@ DEFER FM-CARD-PORT-A-IN DEFER FM-CARD-PORT-B-IN
  ['] FM-CARD-IRQ-OBSERVE FM-CARD-TIMER OPT-IRQ-OBSERVER!
  0 FM-CARD-CLOCK ! 0 FM-CARD-SSG-DUE ! 0 FM-CARD-DAC !
  0 FM-CARD-COMMAND ! 0 FM-CARD-DATA ! FM-CARD-DEADLINE-UPDATE FM-CARD-IRQ-UPDATE ;
+: FM-CARD-PHASE-COMMIT { at native | phase next steps -- }
+ FM-CARD-PHASE TO phase
+ \ The enclosing event loop has visited every native tick up to this point.
+ \ Keep the current index origin, including its 32-bit wrap, when skipping grids.
+ native phase OPH>TICKS + @ 9223372036854775807 = AND IF
+  at phase OPH-BEFORE at phase OPH-SAMPLE DROP EXIT
+ THEN
+ at 4 / 1+ 4 * TO next
+ next phase OPH>NEXT-GRID + @ - 4 / TO steps
+ phase OPH>INDEX + DUP @ steps + $FFFFFFFF AND SWAP !
+ next phase OPH>NEXT-GRID + ! at phase OPH>NOW + !
+ native IF 1 phase OPH>TICKS + +! THEN ;
 : FM-CARD-TO { maincycles | target due timer-due native-due ssg-clocks -- }
  FM-CARD-PRESENT @ 0= IF EXIT THEN
  maincycles FM-CARD-HZ 2000000 */ TO target
  target FM-CARD-CLOCK @ < IF EXIT THEN
+ \ Public component guards remain unchanged; this owner checks once per batch.
+ FM-CARD-PHASE OPH-CHECK DROP target FM-CARD-PHASE OPH-TIME-CHECK
+ FM-CARD-TIMER OPT-MUTABLE DROP
+ target FM-CARD-TIMER OPT>NOW + @ < IF OPT-TIME-ERROR THROW THEN
+ FM-CARD-OPN OPN-CHECK DROP
  FM-CARD-NATIVE-DUE @ TO native-due
  FM-CARD-TIMER-DUE @ TO timer-due
  FM-CARD-SSG-CLOCKS @ TO ssg-clocks
@@ -86,7 +103,7 @@ DEFER FM-CARD-PORT-A-IN DEFER FM-CARD-PORT-B-IN
    FM-CARD-TIMER-DUE @ TO timer-due
   THEN
   due native-due = IF
-   due FM-CARD-PHASE OPH-BEFORE due FM-CARD-PHASE OPH-SAMPLE DROP
+   due TRUE FM-CARD-PHASE-COMMIT
    FM-CARD-FM FM-CHIP-STEP FM-CARD-DAC !
    FM-CARD-PHASE OPH-NEXT-NATIVE@ TO native-due
    native-due FM-CARD-NATIVE-DUE !
@@ -99,15 +116,10 @@ DEFER FM-CARD-PORT-A-IN DEFER FM-CARD-PORT-B-IN
  REPEAT
  \ Consume the remaining non-native output grid before a same-time bus write.
  \ Otherwise a new prescaler could retrospectively turn that grid into a tick.
- target FM-CARD-PHASE OPH-NOW@ =
- target FM-CARD-PHASE OPH-NEXT-SAMPLE@ 4 - = AND 0= IF
-  target FM-CARD-PHASE OPH-BEFORE
-  target FM-CARD-PHASE OPH-NEXT-SAMPLE@ = IF
-   target FM-CARD-PHASE OPH-SAMPLE DROP
-  THEN
- THEN
- target FM-CARD-TIMER OPT-ADVANCE target FM-CARD-CLOCK !
- FM-CARD-TIMER OPT-STATUS@ FM-CARD-OPN OPN-STATUS-FLAGS! ;
+ target FALSE FM-CARD-PHASE-COMMIT
+ \ No timer is due: all due events, including CSM/IRQ callbacks, ran above.
+ target FM-CARD-TIMER OPT>NOW + ! target FM-CARD-CLOCK !
+ FM-CARD-TIMER OPT>STATUS + @ 3 AND FM-CARD-OPN OPN>STATUS + ! ;
 : FM-CARD-NEXT ( -- maincycles )
  FM-CARD-PRESENT @ IF FM-CARD-DEADLINE @ ELSE 9223372036854775807 THEN ;
 : FM-CARD-FM-SAMPLE ( -- signed16 ) FM-CARD-PRESENT @ IF FM-CARD-DAC @ ELSE 0 THEN ;
