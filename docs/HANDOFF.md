@@ -1,5 +1,11 @@
 # 引継ぎ（2026-12-18 再開調査）
 
+## SIGMAへの機能要望投稿（#3213、2026-12-18）
+
+レモンの「必要ならsigmaにissueを投稿して」により、[ForthSigma Issue #9](https://github.com/fukuyori/ForthSigma/issues/9)を投稿。既存Issue1～8に重複なし。ローカル変数・DO/LOOPを使う有限の純計算をTASK workerで扱うための機能要望であり、現行仕様に反したバグとはしていない。
+
+ROM不要の最終再現コードをWindows/Linuxの0.15.3で実行し、ECHO受理/成功、LOCAL/LOOPは-304、終了0を確認。投稿後にOPENと本文一致を再取得して確認した。SIGMA側の対応・既存合成のタスク実行・性能改善は未確認。PCM等の資源所有とVM隔離は維持する要望。詳細はSIGMA_AUDIO_TASK_STUDY.md。製品やSIGMAのコード変更は行っていない。
+
 ## SIGMAサウンド・タスク機能の検討（#3207、2026-12-18）
 
 レモンの新しい依頼に従い、SSG検査削減の実装へは進まず、SIGMA機能を使う対応を検討した。結論と根拠・未検証項目は[SIGMA_AUDIO_TASK_STUDY.md](SIGMA_AUDIO_TASK_STUDY.md)。使用中0.15.3で小プローブを行い、既存合成のTASK-SUBMIT投入は-304、worker状態はジョブ間で継続しないことを確認した。

@@ -6,6 +6,8 @@
 
 現行機能での最初の検証案は、常駐する別SIGMAへ時刻付きイベントを送り、生成PCMをメインへ返す構成。PROC-*で子を管理し、TASK-WAIT-MANYのI/O待機と既存PCMを使う。小さいASCII往復と子の正常回収まで確認したが、音源分離・バイナリPCM通信・性能は未検証。[検討書と最小検証手順](SIGMA_AUDIO_TASK_STUDY.md)を参照。製品修正やSIGMA機能追加には着手していない。
 
+その後レモンの許可により、純計算のローカル変数/DO・LOOP対応を[SIGMA Issue #9](https://github.com/fukuyori/ForthSigma/issues/9)へ機能要望として投稿した。Windows/LinuxでROM不要の最小再現を確認済み。投稿時OPENで、SIGMA側の解消や既存音源のタスク実行成功は未確認。
+
 ## 最終の追加改善（48kHz維持、2026-12-18）
 
 レモンの案1選択に従い48kHzを維持した。生成PCM・クロック・音量は変えず、3OS各40ファイル3316項目がスキップなしで合格した。4秒確認音はSHA256 `276fd46c650ca8069000385b5ed32ae5b7f8671f6d9ba3bbb33d041c2954f53e`で改善前と完全一致する。
