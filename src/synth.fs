@@ -2,6 +2,7 @@
 \ I/O first renders preceding samples, so later register writes cannot alter the past.
 CREATE SYNTH-SAMPLES 4096 2* ALLOT
 VARIABLE SYNTH-COUNT VARIABLE SYNTH-INDEX VARIABLE SYNTH-DC
+VARIABLE SYNTH-FM-SSG-DC
 DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
 : SYNTH-FLUSH ( -- )
  SYNTH-COUNT @ IF SYNTH-SAMPLES SYNTH-COUNT @ SYNTH-SINK 0 SYNTH-COUNT ! THEN ;
@@ -17,10 +18,19 @@ DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
   \ Simple DC blocker, followed by a fixed gain. This is not an analog speaker model.
   raw 16 LSHIFT SYNTH-DC @ - 1024 / SYNTH-DC +!
   raw SYNTH-DC @ 16 RSHIFT - 3 * 4 / TO sample
+  FM-CARD-PRESENT @ IF
+   index 2000000 48000 */ FM-CARD-TO
+   FM-CARD-SSG-SAMPLE 3 / TO raw
+   raw 16 LSHIFT SYNTH-FM-SSG-DC @ - 1024 / SYNTH-FM-SSG-DC +!
+   \ Reserve card headroom without changing the base PSG/BEEP gain.
+   raw SYNTH-FM-SSG-DC @ 16 RSHIFT - 8 / FM-CARD-FM-SAMPLE 8 / +
+   sample + TO sample
+  THEN
   index index 2000000 48000 */ BEEP-SAMPLE sample +
   -32768 MAX 32767 MIN SYNTH-STORE index SYNTH-INDEX !
  REPEAT ;
 :NONAME ( -- ) CYCLES @ SYNTH-TO ; IS SOUND-SYNC
 : SYNTH-RESET ( -- )
- PSG-RESET BEEP-RESET 0 SYNTH-COUNT ! 0 SYNTH-INDEX ! 0 SYNTH-DC ! ;
+ PSG-RESET BEEP-RESET FM-CARD-RESET
+ 0 SYNTH-COUNT ! 0 SYNTH-INDEX ! 0 SYNTH-DC ! 0 SYNTH-FM-SSG-DC ! ;
 : SYNTH-FRAME ( elapsed-cpu-cycles -- ) SYNTH-TO SYNTH-FLUSH ;

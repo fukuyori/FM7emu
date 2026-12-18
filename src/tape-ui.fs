@@ -1,0 +1,26 @@
+\ Read-only tape panel bridge (MIT). Included by disk-ui.fs.
+: TAPE-TK-REFRESH ( -- )
+ DISK-TK-BEGIN S" ::fm7ui::set_tape " DISK-TK-APPEND
+ TAPE-INSERTED? IF
+  S" 1 " DISK-TK-APPEND TAPE-PATH@ DISK-TK-TEXT
+  TAPE-MEMBER-NAME DISK-TK-TEXT
+ ELSE S" 0 {} {}" DISK-TK-APPEND THEN DISK-TK-SEND
+ DISK-TK-BEGIN S" ::fm7ui::set_tape_fast " DISK-TK-APPEND
+ PLAYER-TAPE-FAST @ 1 AND DISK-TK-NUMBER DISK-TK-SEND ;
+: TAPE-TK-NORMAL ( -- ) PLAYER-RECOVERING @ IF DISK-TK-INPUT-ERROR THROW THEN ;
+: TAPE-TK-CHOICES { path length count -- }
+ DISK-TK-BEGIN S" ::fm7ui::choose_tape_archive " DISK-TK-APPEND
+ path length DISK-TK-TEXT S" [list " DISK-TK-APPEND
+ count 0 ?DO I TAPE-ARCHIVE-NAME DISK-TK-TEXT LOOP
+ S" ]" DISK-TK-APPEND DISK-TK-SEND ;
+: TAPE-TK-INSERT { path length member | count code -- }
+ TAPE-TK-NORMAL
+ member -1 = path length DISK-ZIP-PATH? AND IF
+  path length TAPE-ARCHIVE-OPEN TO count
+  count 1 > IF
+   path length count ['] TAPE-TK-CHOICES CATCH TO code
+   TAPE-ARCHIVE-CLOSE code IF 2DROP DROP code THROW THEN EXIT
+  THEN TAPE-ARCHIVE-CLOSE
+ THEN
+ path length member TAPE-OPEN
+ TAPE-PATH@ PLAYER-TAPE PLAYER-PATH! TAPE-MEMBER@ PLAYER-TAPE-MEMBER ! ;

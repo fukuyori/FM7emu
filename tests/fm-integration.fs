@@ -1,0 +1,73 @@
+\ Card integration through CPU ports, CLI, IRQ execution and PCM timeline. MIT.
+INCLUDE src/player.fs
+INCLUDE tests/check.fs
+ALSO GRAPHICS ALSO EXTENSION ALSO FM7 DEFINITIONS
+: MI-RESET ( -- ) TRUE FM-CARD-PRESENT ! FALSE FDC-PRESENT ! FM7-POWER ;
+: MI-SELECT ( reg -- ) $FD16 WRITE 3 $FD15 WRITE ;
+: MI-W! ( value reg -- ) MI-SELECT $FD16 WRITE 2 $FD15 WRITE ;
+: MI-R@ ( reg -- byte ) MI-SELECT 1 $FD15 WRITE $FD16 READ ;
+: MI-IRQ? ( -- flag ) MAIN-CPU INT-LINES CPU-FIELD @ IRQ-BIT AND 0<> ;
+: MI-TIMER ( -- ) $FF $24 MI-W! 3 $25 MI-W! 5 $27 MI-W! ;
+T{ FM-CARD-PRESENT @ -> TRUE }T
+S" --no-fm" PLAYER-OPTION FM7-POWER
+T{ FM-CARD-PRESENT @ $FD16 READ -> FALSE $FF }T
+S" --fm" PLAYER-OPTION FM7-POWER
+T{ FM-CARD-PRESENT @ -> TRUE }T
+MI-RESET 100 0 MI-W! T{ 0 MI-R@ $FD17 READ -> 100 $FF }T
+\ FD03 and the CPU line expose FM IRQ without the FDC mask bit.
+MI-TIMER 117 CYCLES !
+T{ $FD03 READ MI-IRQ? -> $FF FALSE }T
+118 CYCLES !
+T{ $FD03 READ MI-IRQ? MAIN-IRQ-MASK @ -> $F7 TRUE 0 }T
+T{ $FD03 READ MI-IRQ? -> $F7 TRUE }T
+$10 $27 MI-W! T{ $FD03 READ MI-IRQ? -> $FF FALSE }T
+\ FDC/keyboard acknowledgements cannot erase an FM timer source.
+MI-RESET TRUE FDC-PRESENT ! $11 $FD02 WRITE 65 KEY-SEND
+$D8 $FD18 WRITE MI-TIMER 118 CYCLES !
+T{ $FD03 READ MI-IRQ? -> $F6 TRUE }T
+$FD18 READ DROP $FD01 READ DROP
+T{ $FD03 READ FDC-INTRQ @ KEY-PENDING @ MI-IRQ? -> $F7 FALSE FALSE TRUE }T
+$10 $27 MI-W! T{ MI-IRQ? -> FALSE }T
+\ Clearing FM must leave FDC and keyboard pending independently.
+MI-RESET TRUE FDC-PRESENT ! $11 $FD02 WRITE 65 KEY-SEND $D8 $FD18 WRITE
+MI-TIMER 118 CYCLES ! $10 $27 MI-W!
+T{ MI-IRQ? $FD03 READ -> TRUE $F6 }T
+$FD18 READ DROP T{ MI-IRQ? -> TRUE }T
+$FD01 READ DROP T{ MI-IRQ? -> FALSE }T
+\ Actual 6809 IRQ entry and RTI: handler increments RAM and clears/stops Timer A.
+CREATE MI-HANDLER
+$7C C, $12 C, $00 C,
+$86 C, $27 C, $B7 C, $FD C, $16 C,
+$86 C, $03 C, $B7 C, $FD C, $15 C,
+$86 C, $10 C, $B7 C, $FD C, $16 C,
+$86 C, $02 C, $B7 C, $FD C, $15 C, $3B C,
+: MI-INSTALL ( -- )
+ 24 0 DO MI-HANDLER I + C@ $1100 I + WRITE LOOP
+ $20 $1000 WRITE $FE $1001 WRITE $1100 $FFF8 WRITE16
+ $1000 R.PC ! $7F00 R.S ! 0 CC! ;
+MI-RESET MI-INSTALL MI-TIMER 600 MAIN-RUN-TO
+T{ $1200 READ FM-CARD-IRQ? R.PC @ -> 1 FALSE $1000 }T
+\ CPU bus SSG register writes do not share the built-in AY register bank.
+MI-RESET
+8 $FD0E WRITE 3 $FD0D WRITE 0 $FD0D WRITE
+11 $FD0E WRITE 2 $FD0D WRITE 0 $FD0D WRITE
+15 8 MI-W!
+T{ 8 YM-R@ 8 MI-R@ -> 11 15 }T
+\ A write at cycle20000 must first render the preceding480 samples with the
+\ old tone settings. Compare with explicit rendering of the same interval.
+: MI-SSG-PATCH ( -- ) 100 0 MI-W! 0 1 MI-W! $3E 7 MI-W! 15 8 MI-W! ;
+CREATE MI-OLD-PCM 960 ALLOT
+MI-RESET MI-SSG-PATCH 20000 SYNTH-TO
+T{ SYNTH-COUNT @ -> 480 }T
+SYNTH-SAMPLES MI-OLD-PCM 960 MOVE
+MI-RESET MI-SSG-PATCH 20000 CYCLES ! 0 8 MI-W!
+T{ SYNTH-COUNT @ SYNTH-SAMPLES 960 MI-OLD-PCM 960 COMPARE -> 480 0 }T
+30000 SYNTH-TO
+T{ SYNTH-COUNT @ SYNTH-SAMPLES 960 MI-OLD-PCM 960 COMPARE -> 720 0 }T
+\ Power reset silences the card, clears pending state and preserves OFF selection.
+S" --no-fm" PLAYER-OPTION FM7-POWER
+T{ FM-CARD-PRESENT @ FM-CARD-SAMPLE FM-CARD-IRQ? -> FALSE 0 FALSE }T
+S" --fm" PLAYER-OPTION FM7-POWER
+T{ FM-CARD-PRESENT @ FM-CARD-SAMPLE FM-CARD-IRQ? -> TRUE 0 FALSE }T
+T{ DEPTH -> 0 }T
+CHECK-DONE

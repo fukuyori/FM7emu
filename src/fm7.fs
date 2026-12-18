@@ -10,14 +10,24 @@ INCLUDE src/cpu/6809.fs
 INCLUDE src/rom.fs
 INCLUDE src/kanji.fs
 INCLUDE src/disks.fs
+INCLUDE src/tape.fs
 INCLUDE src/shared.fs
 INCLUDE src/keyboard.fs
 INCLUDE src/timer.fs
 INCLUDE src/fdc.fs
+\ Internal MFD card: FD02 D4 permits INTRQ onto the CPU's external IRQ cause.
+: MAIN-FDC-IRQ? ( -- flag )
+ FDC-PRESENT @ FDC-INTRQ @ AND MAIN-IRQ-MASK @ $10 AND 0<> AND ;
+' MAIN-FDC-IRQ? IS MAIN-EXTERNAL-IRQ?
+' MAIN-IRQ-UPDATE IS FDC-IRQ-UPDATE
 INCLUDE src/fdc-transfer.fs
 INCLUDE src/video.fs
 INCLUDE src/psg.fs
 INCLUDE src/beep.fs
+INCLUDE src/fm-card.fs
+: MAIN-CARD-IRQ? ( -- flag ) MAIN-FDC-IRQ? FM-CARD-IRQ? OR ;
+' MAIN-CARD-IRQ? IS MAIN-EXTERNAL-IRQ?
+' MAIN-IRQ-UPDATE IS FM-CARD-IRQ-UPDATE
 INCLUDE src/synth.fs
 INCLUDE src/main.fs
 INCLUDE src/sub.fs

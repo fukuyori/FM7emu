@@ -268,6 +268,7 @@ proc ::fm7ui::set_recovery {active dirty0 dirty1} {
     set dirty(0) [expr {!!$dirty0}]
     set dirty(1) [expr {!!$dirty1}]
     foreach d {0 1} {render $d}
+    render_tape
     if {[winfo exists $window.footer]} {
         set blocked [expr {$recovery && ($dirty(0) || $dirty(1))}]
         $window.footer.close state [expr {$blocked ? "disabled" : "!disabled"}]
@@ -326,7 +327,7 @@ proc ::fm7ui::create {{visible 0}} {
     if {[winfo exists $window]} {if {$visible} {show}; return}
     toplevel $window
     wm withdraw $window
-    wm title $window "FM-7 ディスク設定"
+    wm title $window "FM-7 ディスク・テープ設定"
     wm protocol $window WM_DELETE_WINDOW ::fm7ui::request_close
     bind $window <Escape> {::fm7ui::request_close; break}
     bind $window <Control-F1> {focus .fm7disk.drives.d0.actions.choose; break}
@@ -342,8 +343,8 @@ proc ::fm7ui::create {{visible 0}} {
     font configure ::fm7ui::buttonFont -weight bold
     ttk::style configure FM7.TButton -font ::fm7ui::buttonFont
     ttk::frame $window.header -padding {18p 16p 18p 8p}
-    ttk::label $window.header.title -text "ディスク設定" -font ::fm7ui::titleFont
-    ttk::label $window.header.note -text "表示されるファイルは、現在挿入されているディスクです。"
+    ttk::label $window.header.title -text "ディスク・テープ設定" -font ::fm7ui::titleFont
+    ttk::label $window.header.note -text "表示されるファイルは、現在挿入されているディスクとテープです。"
     grid $window.header.title -sticky w
     grid $window.header.note -sticky w -pady {6p 0}
     grid $window.header -row 0 -column 0 -sticky ew
@@ -390,15 +391,16 @@ proc ::fm7ui::create {{visible 0}} {
         grid $c -row $d -column 0 -sticky ew -pady {8p 0}
         render $d
     }
+    create_tape
     ttk::frame $window.footer -padding {18p 12p 18p 16p}
-    ttk::label $window.footer.rule -text "挿入時・リセット時は、読み取り専用に戻ります。"
+    ttk::label $window.footer.rule -text "ディスクは挿入時・リセット時に読み取り専用に戻ります。"
     ttk::label $window.footer.notice -text "設定中はエミュレーターを一時停止します。閉じると再開します。" -wraplength 440p
     ttk::button $window.footer.close -style FM7.TButton -text "設定画面を閉じる" -command ::fm7ui::request_close
     grid $window.footer.rule -row 0 -column 0 -columnspan 2 -sticky w
     grid $window.footer.notice -row 1 -column 0 -columnspan 2 -sticky w -pady {3p 12p}
     grid $window.footer.close -row 2 -column 1 -sticky e
     grid columnconfigure $window.footer 1 -weight 1
-    grid $window.footer -row 2 -column 0 -sticky ew
+    grid $window.footer -row 3 -column 0 -sticky ew
     grid columnconfigure $window 0 -weight 1
     grid rowconfigure $window 1 -weight 1
     update idletasks
@@ -415,4 +417,103 @@ proc ::fm7ui::show {{drive 0}} {
     wm deiconify $window
     raise $window
     focus $window.drives.d$drive.actions.choose
+}
+
+namespace eval ::fm7ui {
+    variable tapeInserted 0
+    variable tapePath {}
+    variable tapeMember {}
+    variable tapeError {}
+    variable tapeFast 1
+}
+proc ::fm7ui::create_tape {} {
+    variable window
+    set c $window.tape
+    ttk::labelframe $c -text " テープ · 読み取り専用 " -padding {14p 10p}
+    ttk::label $c.status -text "未挿入"
+    ttk::entry $c.path -state readonly -textvariable ::fm7ui::tapePath -width 54
+    ttk::label $c.member -textvariable ::fm7ui::tapeMember -wraplength 440p
+    ttk::frame $c.actions
+    ttk::checkbutton $c.fast -text "高速読込（読込中は消音）" -variable ::fm7ui::tapeFast \
+        -command {::fm7ui::tape_request tapefast $::fm7ui::tapeFast}
+    ttk::button $c.actions.choose -text "テープを挿入…" -command ::fm7ui::choose_tape
+    ttk::button $c.actions.eject -text "取り出す" -command {::fm7ui::tape_request tapeeject}
+    ttk::button $c.actions.rewind -text "巻き戻す" -command {::fm7ui::tape_request taperewind}
+    grid $c.actions.choose -row 0 -column 0 -sticky w
+    grid $c.actions.eject -row 0 -column 1 -padx 8p
+    grid $c.actions.rewind -row 0 -column 2
+    ttk::label $c.error -textvariable ::fm7ui::tapeError -foreground #a52828 -wraplength 440p
+    grid $c.status -sticky w
+    grid $c.path -sticky ew -pady {4p 0}
+    grid $c.member -sticky ew
+    grid $c.actions -sticky ew -pady {6p 0}
+    grid $c.fast -sticky w -pady {6p 0}
+    grid $c.error -sticky ew
+    grid columnconfigure $c 0 -weight 1
+    grid $c -row 2 -column 0 -sticky ew -padx 18p -pady {8p 0}
+    render_tape
+}
+proc ::fm7ui::render_tape {} {
+    variable window
+    variable recovery
+    variable tapeInserted
+    if {![winfo exists $window.tape]} {return}
+    $window.tape.status configure -text [expr {$tapeInserted ? "挿入済み · 読み取り専用" : "未挿入"}]
+    $window.tape.actions.choose configure -text [expr {$tapeInserted ? "テープを交換…" : "テープを挿入…"}]
+    $window.tape.actions.choose state [expr {$recovery ? "disabled" : "!disabled"}]
+    $window.tape.fast state [expr {$recovery ? "disabled" : "!disabled"}]
+    foreach action {eject rewind} {
+        $window.tape.actions.$action state [expr {$recovery || !$tapeInserted ? "disabled" : "!disabled"}]
+    }
+}
+proc ::fm7ui::set_tape {inserted path member} {
+    variable tapeInserted
+    variable tapePath
+    variable tapeMember
+    set tapeInserted [expr {!!$inserted}]
+    set tapePath $path
+    set tapeMember [expr {$member eq "" ? "" : "ZIP内: $member"}]
+    render_tape
+}
+proc ::fm7ui::set_tape_fast {enabled} {
+    variable tapeFast
+    set tapeFast [expr {!!$enabled}]
+    render_tape
+}
+proc ::fm7ui::show_tape_error {message} {
+    variable tapeError
+    set tapeError $message
+    render_tape
+}
+proc ::fm7ui::tape_request {operation args} {
+    variable recovery
+    variable tapeError
+    if {$recovery} {return}
+    set tapeError {}
+    emit $operation {*}$args
+}
+proc ::fm7ui::choose_tape {} {
+    variable window
+    variable recovery
+    variable fileDialogCommand
+    if {$recovery} {return}
+    if {[catch {{*}$fileDialogCommand -parent $window -title "T77テープを選択" \
+        -filetypes {{{T77 / ZIP} {.t77 .T77 .zip .ZIP}} {{すべてのファイル} *}}} selected]} {
+        show_tape_error "ファイル選択画面を開けませんでした。"; return
+    }
+    if {$selected ne ""} {tape_request tapeinsert [binary encode hex [encoding convertto utf-8 $selected]]}
+}
+proc ::fm7ui::choose_tape_archive {fullpath memberNames {visible 1}} {
+    variable window
+    choose_archive 0 $fullpath $memberNames $visible
+    wm title $window.archive "ZIP内のテープを選択"
+    $window.archive.note configure -text "挿入するT77テープを選んでください。"
+    $window.archive.ok configure -command [list ::fm7ui::accept_tape_archive $fullpath]
+}
+proc ::fm7ui::accept_tape_archive {fullpath} {
+    variable window
+    set selected [$window.archive.members curselection]
+    if {![llength $selected]} {return}
+    cancel_archive
+    tape_request tapezip [binary encode hex [encoding convertto utf-8 $fullpath]] [lindex $selected 0]
 }

@@ -13,12 +13,31 @@ VARIABLE VIDEO-MULTIPAGE
  DUP 1 AND IF $FF ELSE 0 THEN
  OVER 2 AND IF $FF0000 OR THEN
  SWAP 4 AND IF $FF00 OR THEN R> ! ;
+: SUB-VRAM-ADDRESS ( address -- host )
+ DUP $C000 AND SWAP SUB-VRAM-OFFSET @ + $3FFF AND OR CPU-RAM @ + ;
+: SUB-VRAM-ALLOWED? ( address -- flag )
+ 14 RSHIFT 1 SWAP LSHIFT VIDEO-MULTIPAGE @ AND 0= SUB-VRAM-ENABLED @ AND ;
+: SUB-VRAM-READ ( address -- byte )
+ DUP SUB-VRAM-ALLOWED? IF SUB-VRAM-ADDRESS C@ ELSE DROP $FF THEN ;
+: SUB-VRAM-WRITE ( byte address -- )
+ DUP SUB-VRAM-ALLOWED? IF SUB-VRAM-ADDRESS C! ELSE 2DROP THEN ;
+: SUB-VRAM-MAP-PLANE { bank | backing first-page head-pages tail-page tail-offset -- }
+ CPU-RAM @ bank $4000 * + TO backing bank $40 * TO first-page
+ $4000 SUB-VRAM-OFFSET @ - 256 / TO head-pages
+ backing SUB-VRAM-OFFSET @ + first-page head-pages MAP-RAM
+ head-pages TO tail-page SUB-VRAM-OFFSET @ $FF AND TO tail-offset
+ \ A 32-byte scroll can split a 256-byte CPU page at the 16 KiB wrap.
+ \ Only this page needs bytewise translation; both contiguous runs stay direct.
+ tail-offset IF first-page tail-page + 1 MAP-IO tail-page 1+ TO tail-page THEN
+ backing tail-offset + first-page tail-page + $40 tail-page - MAP-RAM ;
 : SUB-VRAM-MAP ( -- ) \ called with SUB-CPU current
  3 0 DO
   SUB-VRAM-ENABLED @ VIDEO-MULTIPAGE @ 1 I LSHIFT AND 0= AND IF
-   CPU-RAM @ I $4000 * + I $40 * $40 MAP-RAM
+   I SUB-VRAM-MAP-PLANE
   ELSE I $40 * $40 MAP-IO THEN
  LOOP ;
+: SUB-VRAM-OFFSET! ( offset -- )
+ DUP SUB-VRAM-OFFSET @ <> IF SUB-VRAM-OFFSET ! SUB-VRAM-MAP ELSE DROP THEN ;
 : VIDEO-MULTIPAGE! ( byte -- )
  $77 AND VIDEO-MULTIPAGE !
  CURRENT-CPU @ >R SUB-CPU CPU-SWITCH SUB-VRAM-MAP R> CPU-SWITCH ;

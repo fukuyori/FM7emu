@@ -15,4 +15,6 @@ VARIABLE TIMER-NEXT
  \ FD03 returns active-low causes, then clears the timer latch. Keyboard ACK
  \ remains at its data ports. A latched timer survives subsequent mask changes.
  KEY-IRQ-STATUS TIMER-PENDING @ IF 4 INVERT AND THEN
+ \ The internal MFD card shares EXT IRQ; FD03 does not acknowledge its INTRQ.
+ MAIN-EXTERNAL-IRQ? IF 8 INVERT AND THEN
  FALSE TIMER-PENDING ! MAIN-IRQ-UPDATE ;

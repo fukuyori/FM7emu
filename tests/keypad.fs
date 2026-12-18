@@ -1,0 +1,58 @@
+\ Numeric keypad through the production held-key poll and keyboard latch (MIT).
+INCLUDE tests/check.fs
+REQUIRE-GRAPHICS
+ALSO GRAPHICS ALSO EXTENSION ALSO FM7 DEFINITIONS
+INCLUDE src/host-keys.fs
+CREATE KP-SCANS 256 ALLOT
+: KP-SCAN? ( scan -- flag ) KP-SCANS + C@ 0<> ;
+' KP-SCAN? IS HOST-SCAN?
+: KP-PRESS ( scan -- ) 1 SWAP KP-SCANS + C! ;
+: KP-RELEASE ( scan -- ) 0 SWAP KP-SCANS + C! ;
+: KP-RESET ( -- ) KP-SCANS 256 ERASE KEY-RESET HOST-KEYS-RESET ;
+: KP-INPUT { scan -- code }
+ scan KP-PRESS HOST-KEYS-READ
+ T{ KEY-PENDING @ KEY-HIGH -> TRUE 0 }T
+ KEY-LOW scan KP-RELEASE HOST-KEYS-READ
+ T{ KEY-PENDING @ -> FALSE }T ;
+CREATE KP-KEYS
+SC-KP-0 , SC-KP-1 , SC-KP-2 , SC-KP-3 , SC-KP-4 , SC-KP-5 ,
+SC-KP-6 , SC-KP-7 , SC-KP-8 , SC-KP-9 , SC-KP-PERIOD ,
+SC-KP-DIVIDE , SC-KP-MULTIPLY , SC-KP-MINUS , SC-KP-PLUS ,
+SC-KP-ENTER , SC-KP-EQUALS , SC-KP-COMMA ,
+CREATE KP-ASCII 48 , 49 , 50 , 51 , 52 , 53 , 54 , 55 , 56 , 57 , 46 ,
+47 , 42 , 45 , 43 , 13 , 61 , 44 ,
+CREATE KP-GRAPH 48 , $98 , $91 , $99 , $93 , $8F , $92 , $E1 , $E2 , $E3 ,
+46 , $9A , $9B , $EE , $90 , 13 , $EF , 44 ,
+: KP-CHECK { scan wanted | actual -- }
+ scan KP-INPUT TO actual T{ actual -> wanted }T ;
+: KP-ALL { expected -- }
+ 18 0 DO KP-KEYS I CELLS + @ expected I CELLS + @ KP-CHECK LOOP ;
+KP-RESET KP-ASCII KP-ALL
+\ Shift does not turn keypad digits into top-row punctuation.
+KP-RESET SC-LSHIFT KP-PRESS KP-ASCII KP-ALL
+KP-RESET SC-RSHIFT KP-PRESS KP-ASCII KP-ALL
+\ Kana lock preserves keypad numbers, including shifted input.
+KP-RESET TRUE HOST-KANA ! KP-ASCII KP-ALL
+KP-RESET TRUE HOST-KANA ! SC-LSHIFT KP-PRESS KP-ASCII KP-ALL
+KP-RESET SC-LALT KP-PRESS KP-GRAPH KP-ALL
+KP-RESET SC-LALT KP-PRESS SC-LSHIFT KP-PRESS KP-GRAPH KP-ALL
+\ Num Lock is not an FM-7 character or a navigation-mode toggle.
+KP-RESET SC-NUMLOCKCLEAR KP-PRESS HOST-KEYS-READ
+T{ KEY-PENDING @ -> FALSE }T
+KP-ASCII KP-ALL
+\ Control mode suppresses printable keypad keys, while Enter remains CR.
+KP-RESET SC-LCTRL KP-PRESS SC-KP-1 KP-PRESS HOST-KEYS-READ
+T{ KEY-PENDING @ -> FALSE }T
+SC-KP-1 KP-RELEASE HOST-KEYS-READ
+SC-KP-ENTER 13 KP-CHECK
+\ Repeat, release and loss of focus use the ordinary host-key lifecycle.
+KP-RESET SC-KP-8 KP-PRESS HOST-KEYS-READ T{ KEY-LOW -> 56 }T
+: KP-TICKS ( count -- ) 0 ?DO HOST-KEYS-READ LOOP ;
+41 KP-TICKS T{ KEY-PENDING @ -> FALSE }T
+HOST-KEYS-READ T{ KEY-PENDING @ KEY-LOW -> TRUE 56 }T
+SC-KP-8 KP-RELEASE HOST-KEYS-READ 50 KP-TICKS T{ KEY-PENDING @ -> FALSE }T
+KP-RESET SC-KP-6 KP-PRESS HOST-KEYS-READ KEY-LOW DROP
+HOST-KEYS-UNFOCUS SC-KP-6 KP-RELEASE 50 KP-TICKS T{ KEY-PENDING @ -> FALSE }T
+SC-KP-6 54 KP-CHECK
+T{ DEPTH -> 0 }T
+CHECK-DONE

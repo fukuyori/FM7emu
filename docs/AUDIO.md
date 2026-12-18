@@ -1,5 +1,9 @@
 # タイマーと音声
 
+## FM音源カード（2026-12-18）
+
+FM3声と独立したカードSSG3声を追加した。既定で有効、`--no-fm`で無効。カードSSGの状態・直流除去は本体PSGと分け、既存PSG/BEEPのゲインは維持する。48kHzのサンプル時刻までカードを進めて混合し、レジスター変更前には変更前の音を生成する。接続、ゲイン、検証範囲、聴取待ち#3039は[FM_SOUND.md](FM_SOUND.md)を参照。
+
 ## 動作
 
 - メインタイマーは4069CPUサイクルごと。2MHzでは2.0345msに当たる。仕様書の約2.03msと、MAMEの周期2034500nsを根拠にした。
@@ -7,13 +11,13 @@
 - PSGはAY-3-8913。`$FD0D`がコマンド、`$FD0E`がデータ。仕様書p1-49の式 `f=76800/D` と音程分周比16から、入力クロックを1228800Hzとしている。
 - Sigmaの `include/ym2149.fs` を流用する。YMの32段階エンベロープを2段階ずつまとめてAYの16段階へ対応させ、周期は変えない。
 - 48kHz、16ビット、モノラルのPCMを生成する。I/O変更前のサンプルを先に生成し、書き込みで過去の音が変わらないようにした。PSGの直流成分を除き、固定ゲインでBEEPと混合する。
-- 窓ありではWindowsの既定の音声デバイスへ出力する。`--mute`でデバイス出力を止める。ヘッドレスではデバイスを開かず、音源の状態とPCM合成だけを進める。
+- 窓ありでは各OSの既定の音声デバイスへ出力する。`--mute`でデバイス出力を止める。ヘッドレスではデバイスを開かず、音源の状態とPCM合成だけを進める。
 
 ## 根拠と制約
 
 FM-7固有部分は [SOURCES.md](SOURCES.md) の一次仕様書とMAMEの動作の事実を確認した。MAMEのコードは取り込んでいない。
 
-エンベロープの段階数と周期は、[GI Data Manual pp.24–25](https://pub.intvprime.com/ba4ef/ie/Programming/AY-3-8910-8912-Programmable-Sound-Generator-Data-Manual.pdf) と [YM2149資料 p.7](https://map.grauw.nl/resources/sound/yamaha_ym2149.pdf) による。Sigmaの音量表は実測値ではなく理想的な対数モデルであり、実機のDACやスピーカーの音色と一致したとは扱わない。
+エンベロープの段階数と周期は、[GI Data Manual印刷pp.23–24の図・式](https://pub.intvprime.com/ba4ef/ie/Programming/AY-3-8910-8912-Programmable-Sound-Generator-Data-Manual.pdf)と[YM2149資料p.7](https://map.grauw.nl/resources/sound/yamaha_ym2149.pdf)を根拠にする。GI p25本文の「さらに16分周」は同資料の図・式と整合しないため、それだけを理由に周期を変更しない。現行の周期256×EPクロックを維持する。Sigmaの音量表は実測値ではなく理想的な対数モデルであり、実機のDACやスピーカーの音色と一致したとは扱わない。資料の相違と回路・後続測定は[HARDWARE_REVIEW.md](HARDWARE_REVIEW.md)、#3025/#3026で追跡する。
 
 固定ブザーはMAMEの設定に合わせ1200Hz、単発205msとした。一次資料での時間値は未確認。`$FD03` bit0は仕様書p1-8では0=ONだが、7032のBEEPON/BEEPOFとMAMEの動作に合わせ、互換処理は1=有効としている。固有ROMが初期化時に1を書くこともログで確認した。この資料の食い違いは未解決。
 

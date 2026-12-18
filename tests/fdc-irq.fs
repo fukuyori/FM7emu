@@ -1,0 +1,48 @@
+\ Internal MFD card IRQ mask, causes and independent acknowledgements. MIT.
+INCLUDE tests/check.fs
+ALSO FM7 DEFINITIONS
+: FI-CPU? ( -- flag ) MAIN-CPU INT-LINES CPU-FIELD @ IRQ-BIT AND 0<> ;
+: FI-RESET ( -- ) TRUE FDC-PRESENT ! FM7-POWER ;
+: FI-RAISE ( -- ) $D8 $FD18 WRITE ;
+FI-RESET FI-RAISE
+T{ FDC-INTRQ @ FI-CPU? $FD03 READ -> TRUE FALSE $FF }T
+T{ $FD1F READ FDC-INTRQ @ -> $40 TRUE }T
+\ Enabling an already pending source must immediately assert CPU IRQ.
+$10 $FD02 WRITE
+T{ FI-CPU? $FD03 READ FDC-INTRQ @ FI-CPU? -> TRUE $F7 TRUE TRUE }T
+T{ $FD03 READ $FD1F READ FI-CPU? -> $F7 $40 TRUE }T
+0 $FD02 WRITE
+T{ FI-CPU? FDC-INTRQ @ $FD03 READ -> FALSE TRUE $FF }T
+$10 $FD02 WRITE
+T{ FI-CPU? -> TRUE }T
+$FD18 READ DROP
+T{ FI-CPU? FDC-INTRQ @ $FD03 READ -> FALSE FALSE $FF }T
+\ Unmasked completion and command-start acknowledgement use the same routing.
+FI-RAISE T{ FI-CPU? -> TRUE }T
+$D0 $FD18 WRITE T{ FI-CPU? FDC-INTRQ @ -> FALSE FALSE }T
+\ Keyboard acknowledgement must preserve FDC, and vice versa.
+FI-RESET $11 $FD02 WRITE 65 KEY-SEND FI-RAISE
+T{ $FD03 READ FI-CPU? -> $F6 TRUE }T
+$FD18 READ DROP
+T{ FI-CPU? KEY-PENDING @ $FD03 READ -> TRUE TRUE $FE }T
+$FD01 READ DROP T{ FI-CPU? -> FALSE }T
+65 KEY-SEND FI-RAISE $FD01 READ DROP
+T{ FI-CPU? FDC-INTRQ @ $FD03 READ -> TRUE TRUE $F7 }T
+$FD18 READ DROP T{ FI-CPU? -> FALSE }T
+\ FD03 acknowledges timer only; FDC remains until FD18.
+FI-RESET $14 $FD02 WRITE TIMER-PERIOD TIMER-TO FI-RAISE
+T{ TIMER-PENDING @ $FD03 READ TIMER-PENDING @ FDC-INTRQ @ FI-CPU? -> TRUE $F3 FALSE TRUE TRUE }T
+T{ $FD03 READ -> $F7 }T
+$FD18 READ DROP T{ FI-CPU? -> FALSE }T
+\ Removing the FDC source cannot erase an independently latched timer.
+FI-RESET $14 $FD02 WRITE TIMER-PERIOD TIMER-TO FI-RAISE $FD18 READ DROP
+T{ TIMER-PENDING @ FI-CPU? $FD03 READ FI-CPU? -> TRUE TRUE $FB FALSE }T
+\ No card cannot expose or assert an FDC interrupt, even with the mask enabled.
+FI-RESET FALSE FDC-PRESENT ! $10 $FD02 WRITE TRUE FDC-IRQ!
+T{ FI-CPU? $FD03 READ $FD1F READ -> FALSE $FF $FF }T
+\ Power/reset clears the source and its enable, and retains card presence.
+FI-RESET $10 $FD02 WRITE FI-RAISE FM7-POWER
+T{ FDC-PRESENT @ MAIN-IRQ-MASK @ FDC-INTRQ @ FI-CPU? $FD03 READ -> TRUE 0 FALSE FALSE $FF }T
+FALSE FDC-PRESENT !
+T{ DEPTH -> 0 }T
+CHECK-DONE
