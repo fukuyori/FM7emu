@@ -5,6 +5,41 @@ INCLUDE ym2149.fs
 1228800 CONSTANT PSG-HZ \ SS p.1-49: f=76800/D, tone divider 16.
 VARIABLE PSG-DATA VARIABLE PSG-COMMAND VARIABLE PSG-SELECT
 VARIABLE PSG-WRITES
+\ Small render intervals can update independent generators together instead of
+\ repeatedly limiting the whole engine to the shortest (often period-one) tone.
+: PSG-SHORT-STATE? ( -- flag )
+ YM-DIV @ 0 8 WITHIN YM-NOISE-HALF @ 0 2 WITHIN AND
+ YM-NOISE-COUNT @ 0 32 WITHIN AND YM-ENV-COUNT @ 0 65536 WITHIN AND
+ 3 0 DO YM-TONE-COUNT I CELLS + @ 0 4096 WITHIN AND LOOP ;
+: PSG-TONE-STEPS { steps channel | addr count period first remaining toggles -- }
+ YM-TONE-COUNT channel CELLS + TO addr addr @ TO count channel YM-TONE-PERIOD TO period
+ period count - 1 MAX TO first
+ steps first < IF count steps + addr ! EXIT THEN
+ steps first - period /MOD 1+ TO toggles TO remaining
+ remaining addr ! YM-TONE-HIGH channel CELLS + TO addr
+ toggles 1 AND IF addr @ 0= ELSE addr @ 0<> THEN addr ! ;
+: PSG-NOISE-STEPS { steps | ticks period -- }
+ steps 1 + YM-NOISE-HALF @ - 2 / TO ticks
+ YM-NOISE-HALF @ steps 1 AND + 1 AND YM-NOISE-HALF !
+ YM-NOISE-PERIOD TO period
+ ticks 0 ?DO YM-NOISE-COUNT @ 1+ DUP period >= IF DROP 0 YM-NOISE-NEXT THEN
+  YM-NOISE-COUNT ! LOOP ;
+: PSG-ENVELOPE-STEPS { steps | period -- }
+ YM-ENV-HOLDING @ IF EXIT THEN YM-ENV-PERIOD TO period
+ steps 0 ?DO
+  YM-ENV-COUNT @ 1+ DUP period >= IF DROP 0 YM-ENV-NEXT THEN YM-ENV-COUNT !
+  YM-ENV-HOLDING @ IF LEAVE THEN
+ LOOP ;
+: PSG-TO { tick | clocks steps -- }
+ tick YM-CYCLE @ < IF tick YM-TO EXIT THEN tick YM-CYCLE @ - TO clocks
+ clocks 64 > YM-SLOW @ OR YM-EVENT-INDEX @ YM-EVENT-COUNT @ <> OR
+ YM-CYCLE @ 0< OR IF tick YM-TO EXIT THEN
+ PSG-SHORT-STATE? 0= IF tick YM-TO EXIT THEN
+ YM-DIV @ clocks + 8 /MOD TO steps YM-DIV !
+ steps IF
+  3 0 DO steps I PSG-TONE-STEPS LOOP
+  steps PSG-NOISE-STEPS steps PSG-ENVELOPE-STEPS
+ THEN tick YM-CYCLE ! ;
 DEFER SOUND-SYNC ( -- ) ' NOOP IS SOUND-SYNC
 : PSG-CLOCK ( -- tick ) CYCLES @ PSG-HZ 2000000 */ YM-CYCLE @ MAX ;
 : PSG-RESET ( -- )

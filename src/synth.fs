@@ -13,7 +13,7 @@ DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
  cpu-tick 48000 2000000 */ TO target
  BEGIN SYNTH-INDEX @ target < WHILE
   SYNTH-INDEX @ 1+ TO index
-  index PSG-HZ 48000 */ YM-CYCLE @ MAX YM-TO
+  index PSG-HZ 48000 */ YM-CYCLE @ MAX PSG-TO
   index 2000000 48000 */ TO sample-tick
   PSG-SAMPLE TO raw
   \ Simple DC blocker, followed by a fixed gain. This is not an analog speaker model.
