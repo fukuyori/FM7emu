@@ -210,9 +210,20 @@ CREATE FM-EG-INCREMENT-TABLE
   attenuation attenuation 1+ increment * 15 + 4 RSHIFT -
  ELSE attenuation increment config 8 AND 0<> FM-SSG-LINEAR THEN
  operator FM-OP-EG-ATTEN + ! ;
+: FM-EG-NO-SSG? { fm -- flag }
+ \ Twelve real operator registers only; the four unused slots do not count.
+ fm 144 + C@ fm 145 + C@ OR fm 146 + C@ OR
+ fm 148 + C@ OR fm 149 + C@ OR fm 150 + C@ OR
+ fm 152 + C@ OR fm 153 + C@ OR fm 154 + C@ OR
+ fm 156 + C@ OR fm 157 + C@ OR fm 158 + C@ OR 8 AND 0= ;
 : FM-EG-CLOCK-VALIDATED { fm | counter operator config -- }
  fm FM-EG-COUNTER@ FM-EG-NEXT-COUNTER TO counter
  counter fm FM-EG-COUNTER + !
+ counter 3 AND IF fm FM-EG-NO-SSG? IF
+  \ Disabled SSG still clears inversion on every clock. Preserve that effect
+  \ while skipping the per-operator calls on a non-rate-update counter tick.
+  12 0 DO 0 fm FM-OPERATORS + I /FM-OPERATOR * + FM-OP-EG-INVERT + ! LOOP
+  EXIT THEN THEN
  3 0 DO 4 0 DO
   fm FM-OPERATORS + J 4 * I + /FM-OPERATOR * + TO operator
   I 1 AND 3 LSHIFT I 2 AND 1 LSHIFT + J + 144 + fm + C@ TO config
