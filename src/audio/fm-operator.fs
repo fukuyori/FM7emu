@@ -58,6 +58,13 @@ ALSO PC88-FM ALSO PC88-FM-PHASE ALSO PC88-FM-ENVELOPE ALSO PC88-FM-TABLES ALSO P
  record FM-OP-PHASE + @ 10 RSHIFT 1023 AND modulation + record
  slot 1 AND 3 LSHIFT slot 2 AND 1 LSHIFT + ch + 64 + fm + C@ 127 AND
  FM-OPERATOR-SAMPLE-RECORD ;
+: FM-OPERATOR-UNMODULATED-VALIDATED { ch slot fm | record -- signed14 }
+ \ ROUTE's constant-zero branches need neither the modulation stack shuffle
+ \ nor a signed half-shift. The operator, TL and waveform laws are unchanged.
+ fm FM-OPERATORS + ch 4 * slot + /FM-OPERATOR * + TO record
+ record FM-OP-PHASE + @ 10 RSHIFT 1023 AND record
+ slot 1 AND 3 LSHIFT slot 2 AND 1 LSHIFT + ch + 64 + fm + C@ 127 AND
+ FM-OPERATOR-SAMPLE-RECORD ;
 : FM-OPERATOR-SAMPLE { phase ch slot fm | wave value -- signed14 }
  ch slot fm FM-OPERATOR-QUIET? IF 0 EXIT THEN
  phase FM-WAVE@ TO wave
