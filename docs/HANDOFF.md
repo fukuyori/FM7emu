@@ -1,5 +1,16 @@
 # 引継ぎ（2026-12-19 境界設計追記）
 
+## さらに新しい状態（#3227 限定純計算試作）
+
+レモンが案1を承認し、独立した音源TASK試作を実装・検証した。[SIGMA_AUDIO_TASK_PROTOTYPE.md](SIGMA_AUDIO_TASK_PROTOTYPE.md)を現在の結果とする。
+
+- 定常sustain/D2R0の3FM、SSG、PSG、BEEPの限定区間で、398ケースのPCMと全35784byte次状態が同期版と一致した。複数区間をfresh VMへ渡す継続、範囲外拒否、既存fm-batch9件も合格。
+- nativeセル形式の状態35784byte、packet35848byte。G1を1件ずつ投入する。I1サイズへの最適化は未実施。
+- 40対の799サンプル計測で、同期版合成中央値4.185ms、専用計算2.971ms、TASK入力作成〜結果decode12.712ms。この構成の本体採用は見送る。待機・結果取得区間が長いが、VM復元/worker実行等の内部費用は未分離。
+- 製品src/play.fsは未変更。ROM・音声デバイスなしの独立試作であり、一般EG、タイマー/CSM、区間中書込み、CPU実行との重なり、他OS、供給切れ改善は未検証。#3070/#3202/#3153は未完了維持。
+- 次はTASK内部の費用切分け（推奨）・常駐別SIGMA試作・発生条件調査へ戻る、の判断をレモンに確認する。以前の「方式未承認」「試作未着手」は過去状態。
+- 証拠はbuild/audio-task-3227、build/task-state-3229、build/task-kernel-3228。私有共有先FM7emu/audio-task-3227-20261219T1214。診断・試験は終了済み。全体試験や実聴取は行っていない。
+
 ## 追加の最新状態（#3220）
 
 レモンの「作業を開始して」を受け、TASK向け音源計算の境界設計を行った。詳細は[SIGMA_AUDIO_TASK_BOUNDARY.md](SIGMA_AUDIO_TASK_BOUNDARY.md)。製品コードは未変更。
