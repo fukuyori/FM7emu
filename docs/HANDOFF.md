@@ -1,5 +1,13 @@
 # 引継ぎ（2026-12-18 再開調査）
 
+## SIGMA Issue9対応の実行確認（#3215、2026-12-19）
+
+レモンから対応の連絡を受け、Issue #9のclosed/completedと対応コメントを確認した。現在のWindows/Linuxの既存Sigmaは0.15.4で、ROM不要のECHO/LOCAL/LOOPが3つとも投入0・成功状態3・終了0となった。以前のローカル/DO拒否は解消確認済み。
+
+Windowsの既存SYNTH-TO入口はまだ-304。TASK-DENIEDで`FM-CARD-BATCH-READY?: CATCH at 1 (reached from FM-WORK)`を取得した。これは投入時の最初の拒否箇所で、CATCHだけを変えれば全体が動くという確認ではない。例外/資源処理をメインへ残す純計算kernel分離を再評価できるが、製品変更・音源並列化・性能検証は未着手。worker隔離/状態非継続/各上限は維持されている。
+
+詳細はSIGMA_AUDIO_TASK_STUDY.mdの冒頭。証拠はbuild/task-api-3215と私有共有先FM7emu/task-api-3215-20261219。macOSは今回未検証。再確認#3215を記録後に完了し、親#3070/既存#3202は未完了を維持する。
+
 ## SIGMAへの機能要望投稿（#3213、2026-12-18）
 
 レモンの「必要ならsigmaにissueを投稿して」により、[ForthSigma Issue #9](https://github.com/fukuyori/ForthSigma/issues/9)を投稿。既存Issue1～8に重複なし。ローカル変数・DO/LOOPを使う有限の純計算をTASK workerで扱うための機能要望であり、現行仕様に反したバグとはしていない。
