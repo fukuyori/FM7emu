@@ -1,6 +1,6 @@
 \ Finite, device-free audio TASK experiment. MIT. Not loaded by play.fs.
 \ Only callers with PT-VALID? and PT-READY? may prepare a request.
-INCLUDE src/fm7.fs
+[UNDEFINED] FM7 [IF] INCLUDE src/fm7.fs [THEN]
 INCLUDE prototypes/audio-task-state.fs
 INCLUDE prototypes/audio-task-kernel.fs
 ALSO EXTENSION ALSO FM7 DEFINITIONS
