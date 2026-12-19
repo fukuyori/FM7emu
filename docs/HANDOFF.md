@@ -1,5 +1,13 @@
 # 引継ぎ（2026-12-19 境界設計追記）
 
+## 最新：常駐音源の独立試作（#3265）
+
+通信ゲート後、既存公開音源を通常VMの子で動かし、full-state/PCM-only各199件・計398ケース、1834checks、拒否6件が合格。PCM-onlyも毎回checkpointでflush後の全35784byte値状態を確認。別のCPU公開WRITE参照17ケースとも一致した。[SIGMA_PROC_AUDIO.md](SIGMA_PROC_AUDIO.md)を現在の到達点とする。
+
+3run×60対の現在の33274tick/798-799samples条件で、PCM-onlyの要求〜返信中央値5.370ms、host同期計算4.2205ms。全state返信は18.964msで、親READ-AVAILABLE区間に14.1265msを観測した。通常はstateを子で保持し、PCM返信と検証用checkpointを分ける。初期化応答まで51.609〜53.434msは別枠。
+
+本体src/play.fs・Sigma本体・48kHz・音量・キュー閾値は未変更。CPU並行/IRQ・読取り同期/実PCM供給切れ/他OSは未検証で、#3070等は未解決。次はCPU可視状態をメインに残す分担設計を本体変更前に決める段階。証拠build/proc-audio-3265、私有FM7emu/proc-audio-3265-20261219T1715。試験・子は終了済み。
+
 ## 最新：0.15.5対応と常駐通信ゲート合格（#3261/#3241）
 
 レモンのIssue対応済み連絡後、Issue10のclosed/completed・対応コメントと、既存Windows Sigma0.15.5を確認。STDOUT-BINARY/DIAGNOSTICS-TO-STDERRの10ケースはすべて合格。常駐子の通信も31正常応答・132チェック、子単体18ケースが合格した。[SIGMA_PROC_BINARY.md](SIGMA_PROC_BINARY.md)を現在の到達点とする。

@@ -18,7 +18,7 @@ $31425346 CONSTANT PW-MAGIC
  bytes header 24 + PW-U32! 0 header 28 + PW-U32! ;
 : PW-VALID? { header -- flag }
  header PW-U32@ PW-MAGIC = header 4 + PW-U32@ PW-VERSION = AND
- header 8 + PW-U32@ 1 4 WITHIN AND
+ header 8 + PW-U32@ 1 6 WITHIN AND
  header 24 + PW-U32@ PW-MAX-PAYLOAD <= AND
  header 28 + PW-U32@ 0= AND
  header 8 + PW-U32@ 2 <> header 24 + PW-U32@ 0= OR AND ;
