@@ -1,5 +1,11 @@
 # 引継ぎ（2026-12-19 境界設計追記）
 
+## 最新状態（#3250 Sigma機能要望の投稿）
+
+レモンの承認で[ForthSigma Issue #10](https://github.com/fukuyori/ForthSigma/issues/10)「Windowsの子プロセス間通信で標準出力を生バイナリにし、診断を分離したい」を投稿した。既存Issue 1〜9に重複なし、再現コード再実行で0/257/0・False・Trueを確認。投稿後にopenと題名・本文一致を再取得した。投稿本文は[SIGMA_BINARY_STDIO_REQUEST.md](SIGMA_BINARY_STDIO_REQUEST.md)。
+
+機能要望の投稿は完了したが、Sigma側の対応・生バイナリ通信・音源分離は未確認。#3241/#3243/#3244と親#3070等は未完了を維持する。Issue #10対応確認後に、正式API・全byte一致・診断分離を確認して通信ゲートを再開する。SIGMA本体変更やstderr転用・ASCII符号化は行わない。証拠はbuild/stdio-issue-3250、私有FM7emu/stdio-issue-3250-20261219T1317。
+
 ## 最も新しい状態（#3241 常駐別SIGMA試作の開始）
 
 レモンが常駐別SIGMA案を選択し、最初のバイナリ通信ゲートへ着手したが、Windows0.15.4のstdoutの制約で停止した。詳細[SIGMA_PROC_STDIO.md](SIGMA_PROC_STDIO.md)。

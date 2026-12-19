@@ -2,6 +2,10 @@
 
 2026-12-18、#3207。レモンの「SIGMAのサウンド機能やタスク管理機能を使って対応を検討して」に対応する。製品コードの変更や音源の置換は行っていない。
 
+## 標準ストリームの機能要望投稿（2026-12-19、#3250）
+
+レモンの承認で[ForthSigma Issue #10](https://github.com/fukuyori/ForthSigma/issues/10)へ、明示的なraw標準出力と診断分離を要望した。重複確認と再現再実行を行い、投稿後open・本文一致を確認済み。Sigma側の対応は未確認で、#3241の常駐通信ゲートは対応確認待ち。代替の通信形式やSigma本体は変更していない。
+
 ## 常駐別SIGMAの通信ゲート（2026-12-19、#3241）
 
 レモンの選択により着手したが、Windows0.15.4ではSTDOUTのLF→CRLF変換により全byte往復が一致せず停止した。WRITE-FILE/WRITE-AVAILABLE、Python/Forth PROC親の両経路で256→257byteを確認。意図的なABORT診断もstdoutに出た。[契約確認と次の判断](SIGMA_PROC_STDIO.md)を参照。以前のASCII4byteの成功は生バイナリ成立の証拠ではない。未確認API・符号化への変更・Sigma本体変更・Issue投稿は行っていない。
