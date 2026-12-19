@@ -10,21 +10,21 @@ set savedCommand $::fm7ui::eventCommand
 set ::fm7ui::eventCommand ::fm7ui::tape_capture
 ::fm7ui::set_tape 0 {} {}
 ::fm7ui::set_tape_fast 1
-::fm7ui::tape_check {[.fm7disk.tape.fast instate selected]}
-.fm7disk.tape.fast invoke
+::fm7ui::tape_check {[.fm7disk.body.canvas.content.tape.fast instate selected]}
+.fm7disk.body.canvas.content.tape.fast invoke
 ::fm7ui::tape_check {[lindex $::fm7ui::tapeCaptured end] eq {tapefast 0}}
 ::fm7ui::set_tape_fast 0
-::fm7ui::tape_check {![.fm7disk.tape.fast instate selected]}
-::fm7ui::tape_check {[.fm7disk.tape.actions.rewind instate disabled]}
+::fm7ui::tape_check {![.fm7disk.body.canvas.content.tape.fast instate selected]}
+::fm7ui::tape_check {[.fm7disk.body.canvas.content.tape.actions.rewind instate disabled]}
 ::fm7ui::set_tape 1 {C:/日本語/[x].zip} {a.t77}
-::fm7ui::tape_check {[.fm7disk.tape.path get] eq {C:/日本語/[x].zip}}
-::fm7ui::tape_check {![.fm7disk.tape.actions.rewind instate disabled]}
-.fm7disk.tape.actions.rewind invoke
+::fm7ui::tape_check {[.fm7disk.body.canvas.content.tape.path get] eq {C:/日本語/[x].zip}}
+::fm7ui::tape_check {![.fm7disk.body.canvas.content.tape.actions.rewind instate disabled]}
+.fm7disk.body.canvas.content.tape.actions.rewind invoke
 ::fm7ui::tape_check {[lindex $::fm7ui::tapeCaptured end] eq {taperewind}}
 ::fm7ui::set_recovery 1 0 0
-::fm7ui::tape_check {[.fm7disk.tape.actions.choose instate disabled]}
-::fm7ui::tape_check {[.fm7disk.tape.fast instate disabled]}
-::fm7ui::tape_check {[.fm7disk.tape.actions.eject instate disabled] && [.fm7disk.tape.actions.rewind instate disabled]}
+::fm7ui::tape_check {[.fm7disk.body.canvas.content.tape.actions.choose instate disabled]}
+::fm7ui::tape_check {[.fm7disk.body.canvas.content.tape.fast instate disabled]}
+::fm7ui::tape_check {[.fm7disk.body.canvas.content.tape.actions.eject instate disabled] && [.fm7disk.body.canvas.content.tape.actions.rewind instate disabled]}
 set beforeEvents [llength $::fm7ui::tapeCaptured]
 ::fm7ui::tape_request taperewind
 ::fm7ui::tape_check {[llength $::fm7ui::tapeCaptured] == $beforeEvents}
@@ -48,7 +48,7 @@ set ::fm7ui::fileDialogCommand $savedDialog
 ::fm7ui::tape_check {![winfo exists .fm7disk.archive]}
 update idletasks
 foreach action {choose eject rewind} {
-    set tapeButton .fm7disk.tape.actions.$action
+    set tapeButton .fm7disk.body.canvas.content.tape.actions.$action
     ::fm7ui::tape_check {[font measure [ttk::style lookup TButton -font] [$tapeButton cget -text]] <= [winfo width $tapeButton]}
 }
 ::fm7ui::tape_check {[winfo y .fm7disk.footer.close] + [winfo height .fm7disk.footer.close] <= [winfo height .fm7disk.footer]}

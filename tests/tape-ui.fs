@@ -30,7 +30,7 @@ TUI-TRY [IF]
  T{ PLAYER-TAPE-FAST @ -> TRUE }T
  T{ ['] TUI-BAD-FAST CATCH PLAYER-TAPE-FAST @ -> DISK-TK-INPUT-ERROR TRUE }T
  T{ TAPE-INSERTED? PLAYER-TAPE @ 0> -> TRUE TRUE }T
- T{ S" .fm7disk.tape.path get" TCL-EVAL S" build/tui.t77" COMPARE -> 0 }T
+ T{ S" .fm7disk.body.canvas.content.tape.path get" TCL-EVAL S" build/tui.t77" COMPARE -> 0 }T
  S" taperewind" DISK-TK-ACCEPT
  S" tapeinsert 6e6f2d737563682e743737" DISK-TK-ACCEPT
  T{ TAPE-INSERTED? TAPE-PATH@ S" build/tui.t77" COMPARE -> TRUE 0 }T

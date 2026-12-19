@@ -96,12 +96,12 @@ hostのencode/flushまで含む中央値は、それぞれ4220.5/4228.5μs。要
 
 この実装はサイズに伴う受信区間の増加と整合するが、lock等の内部占有は未分離。Sigmaの改変や新しい性能Issueの投稿は行っていない。以前のTASK試作とはruntime・処理・計測境界が違い、倍率を直接比較しない。
 
-## 限界と次の判断
+## 限界と次の設計
 
 本体への反映はしていない。CPUの次フレームと子の音源計算を重ねる構成、CPU側のFMタイマー/IRQ/status/BUSY/port読取り、停止/reset時の未完了返信、実デバイスの部分PCM受理、長時間の供給切れ、他OSは未検証。今回一致した値状態はpointer/xt・CPUのINT-LINES等を含むVM全体ではない。
 
 次の設計対象は、メイン側に残すCPU可視の時刻・タイマー・IRQ・読取りと、子が持つ音源計算状態の分担である。子への結果待ちをI/Oごとに入れる方式と、CPU可視状態をメインで更新して操作列を子へ送る方式では、実装量と並列性が異なる。既存の音源状態を丸ごと子へ移すだけではCPU整合を保証できない。
 
-推奨は、**CPU可視状態をメインへ残す分担設計を先に作ること**。本体変更へ進む前に、所有する状態、同時刻の順序、reset世代、子異常時の停止/復帰方針を決め、同一guest cycleの読取り/IRQを照合する。今回の5.370msだけをアプリ高速化の実証や本体採用の根拠にしない。
+その後、レモンがGUIの子異常時は「一時停止して通知」、headlessでは「停止後に既存保存・救出を通して異常終了」を選択した。分担・順序・停止/reset/回収と検証段階は [SIGMA_AUDIO_PROCESS_DESIGN.md](SIGMA_AUDIO_PROCESS_DESIGN.md) に記録した。SUBのBEEPとCPU命令超過により元tickが逆行し得るため、今回の単調tick試作をそのまま本体へ移さない。設計方針は確定したが、製品変更には未着手。今回の5.370msだけをアプリ高速化の実証や本体採用の根拠にしない。
 
 証拠は`build/proc-audio-3265/`。equality-final.log、reference-final.log、binary-regression.log、bench-run1〜3.log、results.json、summary-negative.log、固定版source/を保存した。私有共有先は`FM7emu/proc-audio-3265-20261219T1715`。ROM・ゲームは含めない。

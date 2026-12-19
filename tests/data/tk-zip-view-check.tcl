@@ -20,7 +20,7 @@ set ::fm7ui::savingDialogCommand ::fm7ui::zip_save
 ::fm7ui::set_drive 0 1 0 old old.d77 {old} 0
 ::fm7ui::set_archive 0 1 {folder/日本語 [x].d77}
 ::fm7ui::zip_check {[dict get $::fm7ui::state(0) archive] == 1}
-::fm7ui::zip_check {[.fm7disk.drives.d0.member cget -text] eq {ZIP内: folder/日本語 [x].d77}}
+::fm7ui::zip_check {[.fm7disk.body.canvas.content.drives.d0.member cget -text] eq {ZIP内: folder/日本語 [x].d77}}
 ::fm7ui::choose_archive 0 {archive ' [x].zip} [list first.d77 {folder/日本語 [x].d88}] 0
 ::fm7ui::zip_check {[.fm7disk.archive.members size] == 2}
 ::fm7ui::cancel_archive
@@ -49,7 +49,7 @@ set ::fm7ui::checked(0) 1
 ::fm7ui::zip_check {[encoding convertfrom utf-8 [binary decode hex [lindex $::fm7ui::zipEvents end 2]]] eq $::fm7ui::zipDestination}
 ::fm7ui::set_drive 0 1 1 saved saved.d77 {saved} 0
 ::fm7ui::set_archive 0 0 {}
-::fm7ui::zip_check {[winfo manager .fm7disk.drives.d0.member] eq ""}
+::fm7ui::zip_check {[winfo manager .fm7disk.body.canvas.content.drives.d0.member] eq ""}
 set ::fm7ui::checked(0) 0
 ::fm7ui::request_write 0
 ::fm7ui::zip_check {[lindex $::fm7ui::zipEvents end] eq {write 0 0}}

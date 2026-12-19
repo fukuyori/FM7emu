@@ -1,12 +1,58 @@
 # ディスクゲームの互換性調査
 
+## Wizardry複製・Hydlide USER DISKの追加調査（2026-12-19）
+
+### Wizardry（#3280/#3295/#3296/#3308）
+
+元媒体を保護したコピーで、画面のM→2台→master drive0→blank drive1→Yに従って複製を進めた。blankは専用の自作2D媒体だけを書込許可。F4 WRITE TRACK80回とその期間のstatus10読取り240回を観測したが、ゲームは後にセクターコピーへ進んだ。frame24240/30240で複製完了メッセージを確認し、専用D77へ保存した（#3295完了）。WRITE TRACK未対応だけでコピー処理が必ず停止するとは言えない。
+
+保存コピーは80tracks/1280sectors、348849bytes、SHA256 `af97bfacb2595c85e809ea051f7975028d4cd999a77817db4a90d4d254901796`。自作blankのラベル代入が1byte長かったため先頭track前に1byte gapがあるが、宣言size=実size、各track終端=次offset、最終sector=EOFを検査した。原ZIP/ROMとreadonly元コピーは保持した。
+
+別processでの保存コピー単独起動はframe123/PC0208で未定義命令-4500、画面黒（#3296の検証結果は不合格）。track2〜79の1248sectorsは元と全byte一致し、WRITE SECTOR A0/A4の合計1248回と一致。track0/1の32sectorsと起動領域はゼロのままだった。複製が単独起動用かmaster起動後用か未確定なので、コピー不良やF4未実装による失敗とは断定しない。
+
+master readonlyからS→日本語選択を試すと「マスターディスクではありません」となり、複製交換案内へ未到達。識別時の別々のREAD80（C0/H1/R15/N1とR16/N1）のstatusと上位比較を私有診断で追った。CRC metadataを変えた追加コピーの4比較でも同じ拒否となり、試した変更は採用していない。元媒体の正常動作や上位識別の条件は未確認で、#3308を未完了に残す。正常系・独立参照との比較が必要。
+
+証拠は`build/wizardry-3280/findings.md`、保存/構造/sector比較JSON、起動・master識別のログ/画像。コピー作成成功と、ゲームの互換性確認完了を分けて扱う。
+
+### Hydlide II（#3305/#3306/#3307）
+
+readonlyのHYDLIDE2/USER DISKでReturn→2台→YからSET UPへ到達。キー配送とゲーム側の比較/分岐をログ化し、選択は8/2、項目実行はSpaceであることを確認した。Down1Fの配送は正常だが、その値を選択キーとして比較していなかった。初稿のReturn実行・indexの判断は、実行ログと画面に基づいて訂正した（#3305完了）。
+
+DATA DISKのFORMAT確認画面では、新規のUSER DISKコピーだけを書込許可してYを選択。20040frames/終了0で、F4 WRITE TRACK80回の全完了status/error10を実測した。これはwrite protect40ではなく、現XFER-STARTのtrack命令未実装経路と一致する。その後A0 WRITE SECTOR3回、dirty1=trueでSET UPへ戻る（#3306の要求調査完了）。末尾error0をFORMAT成功の根拠にしない。
+
+FORMAT診断ではdirty bufferを破棄した。その後#3307で同梱の既整形USER DISKの新規copyを使い、試験名TEST3307・配分10/10/10のキャラを作成し、A0 WRITE SECTOR4回で保存した。この経路のF4要求は0回。保存recordは512byte、保存属性13/12/12、file差分529byteでimage0は不変。
+
+別Sigma processで保存copyを読み直し、NAME LIST→選択→本編mapへ到達。RAM名/属性と保存recordが一致した。readonly時の後続A0はdrive1 C2/S1・error40で、未実装とは区別。さらに別のwrite-enabled copyでは後続A0を2回ともerror0で処理し、専用保存後dirty=false、2byteだけ変化した。元保存copyとimage0は保持した。
+
+#3307と調査親#3281は完了。既整形USER DISKでの作成・保存・再読込は成立。新規FORMATは未実装で、#3314では送信形式と対応範囲を調査した（下記）。物理キー・実聴取・ゲーム全体の互換性は未確認。原bundleとROM（計6ファイル）は前後SHA256一致。証拠は`build/hydlide-3281/character-results.json`、保存/再読込ログ、`results.json`、`format-track-status.log`、各段階画像。私有RAM dumpは同build内限定とし公開しない。
+
+### WRITE TRACKの送信形式・対応範囲（#3314）
+
+富士通MB8877AとWD FD179X-01の固定資料を照合し、診断専用の常時DRQ shimから両ゲーム各80trackの送信を採取した。どちらもC0〜39/H0〜1、R1〜16/N1、F5同期、F7 CRC生成。HydlideはIAMなし・E5埋め、WizardryはIAMあり・4E埋めで、ギャップ長も異なる。shimは6250記録バイト相当で停止し、そのタイミングや成功statusを実チップの再現とは扱わない。原媒体/ROM9件のハッシュは不変。
+
+初回本体対応は標準2D MFMの16×256byteとし、空track作成、track全置換、D77/bundle再構築、サイズ変更後の保存と競合検出を含める。保護・中断・対象外streamでは媒体を保持する近似を明記した。[仕様と本体実装の受入条件](WRITE_TRACK_SPEC.md)。採取・仕様調査の完了は、新規FORMATやゲーム互換性の完了ではない。
+
+## Game Packの他収録項目の起動・FDC調査（#3282、2026-12-19）
+
+Windows Sigma0.15.5で、選択2〜4をそれぞれfresh bootから確認した。読み取り専用の試験ZIPで1200フレーム→番号→120フレーム→Return→2400フレーム。各3720フレーム、終了0。
+
+| 選択 | 確認画面 | RESTORE 0A | SEEK 1E | READ SECTOR 80 | data読取り |
+|---|---|---:|---:|---:|---:|
+| 2 | ENTER YOUR NAME入力待ち | 23 | 33 | 218 | 56244 |
+| 3 | NOBOタイトル/スコア | 23 | 35 | 302 | 77916 |
+| 4 | SONIC BOOMのKeyboard/Joystick選択 | 23 | 7 | 44 | 11352 |
+
+命令回数は初期メニュー起動を含む。この範囲では上記3種以外のFDC命令要求はなく、最終FDC-ERRORとCPU MMIO読取り後の非zero error観測は各0。正常なbusy等を含むstatus値はerrorとは分けた。ZIPと全ROMのSHA256は前後一致した。証拠は`build/gamepack-3282/RESULTS.md`と各診断・ログ・画像。
+
+起動とその範囲のFDC要求調査として#3282を完了した。本編操作・音声・保存・他OS、ゲーム全体の追加FDC不要は未確認。THE EMERGENCYの実操作は既存#2993を維持する。
+
 ## 対象候補とFDC追加機能の残件（#2953、2026-12-18）
 
 既存の調査記録とtqueの完了条件を照合した。以下は記録済みの到達範囲であり、今回新たにゲームを操作した結果ではない。
 
 | 対象 | 確認済みの到達範囲 | 次に確認する操作・条件 | FDC追加機能の判断 |
 |---|---|---|---|
-| Game Pack 1 / THE EMERGENCY | メニューの1→Return→Space→開始画面後のSpaceで本編画面。累計6240フレームまでFDCエラー0 | 操縦・射撃と音は#2993で確認待ち。その他の収録ゲームは未確認 | 起動の観測ログにはREAD/WRITE TRACK・FORMAT要求なし。本編全体で不要とは確定しない |
+| Game Pack 1 / THE EMERGENCY | メニューの1→Return→Space→開始画面後のSpaceで本編画面。累計6240フレームまでFDCエラー0 | 操縦・射撃と音は#2993で確認待ち。他収録項目の12/19起動結果は冒頭を参照 | 起動の観測ログにはREAD/WRITE TRACK・FORMAT要求なし。本編全体で不要とは確定しない |
 | Wizardry 1 | 3OS各3000フレーム、タイトルと複製ディスク作成案内。FDCエラー0 | 原本を保護した試験用コピーで、複製作成の操作と要求コマンドを記録 | 初期起動にREAD ADDRESS/READ TRACK/WRITE TRACK要求なし。複製作成時のFORMAT等は未検証 |
 | Hydlide II | 3OS各3000フレーム、タイトル上の操作案内。FDCエラー0 | タイトル以後の起動と、同梱USER DISKを使う場面を確認 | 初期起動にREAD ADDRESS/READ TRACK/WRITE TRACK要求なし。後続の保存・特殊形式の必要性は未検証 |
 | 1942 | 指定ZIPの起動と実操作ログ2回分を取得 | 速度・画像更新・一過性音声送信落ちは#3139配下で追跡 | 今回の調査だけで追加FDC機能の要否を決めない |

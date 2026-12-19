@@ -21,8 +21,14 @@ VARIABLE DISK-CHECK-BUFFER
 : DISK-TEMP-APPEND { address length -- }
  address DISK-SAVE-TEMP DISK-SAVE-TEMP-LENGTH @ + length MOVE
  length DISK-SAVE-TEMP-LENGTH +! ;
+: DISK-TEMP-DIRECTORY { address length | directory -- address length }
+ 0 TO directory
+ length 0 ?DO address I + C@ DUP 47 = SWAP 92 = OR IF I 1+ TO directory THEN LOOP
+ directory 0= length 1 > AND IF address 1+ C@ 58 = IF 2 TO directory THEN THEN
+ address directory ;
 : DISK-TEMP-NAME ( drive -- )
- DISK-PATH@ DUP DISK-SAVE-TEMP-LENGTH ! DISK-SAVE-TEMP SWAP MOVE
+ \ Use the same directory without extending the original filename.
+ DISK-PATH@ DISK-TEMP-DIRECTORY DUP DISK-SAVE-TEMP-LENGTH ! DISK-SAVE-TEMP SWAP MOVE
  S" .fm7-" DISK-TEMP-APPEND UTIME <# #S #> DISK-TEMP-APPEND
  S" -" DISK-TEMP-APPEND 1 DISK-SAVE-NONCE +!
  DISK-SAVE-NONCE @ 0 <# #S #> DISK-TEMP-APPEND

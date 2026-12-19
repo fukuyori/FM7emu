@@ -218,6 +218,18 @@ Linux/macOSのcanonical roms/fm7にはkanji.romがなかったため、既存フ
 
 証拠は私有共有先 `FM7emu/kanji-2987` のmanifest・kanji.patch・各OSの結果JSONとログ。原本/漢字ROMなし/7032の試験ROMセットと期待画像もこの私有共有先だけに置き、Gitには含めない。
 
+## Linux接続・macOS PKGの再検証（2026-12-19）
+
+#3283でLinuxへのSSH接続を再確認した。現在のSigmaは`/usr/bin/sigma`の0.15.5。実セッションのDISPLAY/Wayland/Pulse経路でTk8.6.17がmapped/viewableとも1（4480×1440）、Sigmaの窓5フレーム・ミュート起動とPCM open/closeが終了0、stderr空で成功した。PCM試験のstackは0。ソース・ROM/ディスクのハッシュとGit差分は前後で一致。接続・表示・デバイス利用の準備として#3283を完了した。
+
+指定LinuxチェックアウトはHEAD `ffbf65a4`に既存変更がある状態で、そのまま保持した。Windowsの最新HEADと同じ製品コードを検証した結果ではない。証拠は`build/linux-3283/`。物理キー、設定画面の手操作、SAVE/LOAD操作、実聴取は未確認で、#3284→#3285→#3286を残す。準備完了を#2965全体の完了にはしない。
+
+#2975ではmacOSの既存Sigmaも0.15.5であることを確認し、公式arm64 PKGを共有専用先へ展開した。PKGのSHA256は`21fe5b0c35efc4dac8bf90d907179dc2364179ba77e2630b5c9a0b43b9d25736`で配布assetのdigestと一致。PKG内に`usr/local/lib/sigma/include/ym2149.fs`があり、展開exe・既存インストールの両方でFPATH追加なしのINCLUDEが成功した。旧Linux includeを借りる回避策は不要になった。PKGのインストールや既存環境の置換はしていない。
+
+PKG includeを使った隔離コピーではsound20、disk-ui34、disk-basic5、disk-persist16、machine16の計91チェックが合格。初回disk-basicはfixtureの配置先が合わずskipしたため、配置後の最終5チェック合格を個別ログで確認した。BASIC700フレームのRUN80235とnative窓5フレーム・ミュートも終了0、stderr空。元ROM・媒体6ファイルと試験後コピーのハッシュ一致、指定Macチェックアウトの既存差分保持を確認した。証拠は`build/mac-pkg-2975-next/`。#2975は完了、GUI実キー・表示/音声は#3287、設定画面操作は#3288、実画面からの保存/読込は#3289へ分割し、親#2966に残す。これらを未完了・autoで集計し、準備子の完了だけで親の残件が隠れないようにした。
+
+#2962のWindows実画面試験は、所有する専用Sigma窓を選択したが、computer-useの画面取得が`Computer Use was not approved to use FORTH Sigma`で拒否された。入力や回避操作は行わず、専用試験プロセスを終了した。IME合格とは扱わない。
+
 ## Linux検証の残件照合（#2965、2026-12-18）
 
 tqueの親#2965と完了済みの子#2970・#2972を、本書の既存結果と照合した。子は環境準備と検証用配置の完了であり、#2972も実キー・見た目・手操作・聴取を親で継続すると記録している。子の進捗が満了でも、親#2965は未完了を維持する。今回、新たなGUI試験は行っていない。

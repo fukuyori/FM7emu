@@ -15,6 +15,7 @@ INCLUDE src/shared.fs
 INCLUDE src/keyboard.fs
 INCLUDE src/timer.fs
 INCLUDE src/fdc.fs
+INCLUDE src/fdc-track-parse.fs
 \ Internal MFD card: FD02 D4 permits INTRQ onto the CPU's external IRQ cause.
 : MAIN-FDC-IRQ? ( -- flag )
  FDC-PRESENT @ FDC-INTRQ @ AND MAIN-IRQ-MASK @ $10 AND 0<> AND ;

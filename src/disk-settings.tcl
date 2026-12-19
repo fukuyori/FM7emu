@@ -46,7 +46,7 @@ proc ::fm7ui::render {drive} {
     variable path
     if {![winfo exists $window]} {return}
     set s $state($drive)
-    set c $window.drives.d$drive
+    set c $window.body.canvas.content.drives.d$drive
     set inserted [dict get $s inserted]
     set busy [dict get $s busy]
     set checked($drive) [dict get $s writable]
@@ -86,8 +86,7 @@ proc ::fm7ui::render {drive} {
     schedule_fit
 }
 
-# Coalesce geometry changes. Path length never influences the requested size;
-# fonts, image selector visibility and wrapped notices still set a usable minimum.
+# Keep the header and footer visible; only media controls scroll on short screens.
 proc ::fm7ui::schedule_fit {} {
     variable window
     variable fitPending
@@ -102,7 +101,87 @@ proc ::fm7ui::fit_minimum {} {
     set fitPending {}
     if {![winfo exists $window]} {return}
     update idletasks
-    wm minsize $window [winfo reqwidth $window] [winfo reqheight $window]
+    set content $window.body.canvas.content
+    $window.body.canvas configure -width [winfo reqwidth $content] -height [winfo reqheight $content]
+    update idletasks
+    # Leave space for window decorations and the desktop taskbar as well.
+    set limit [expr {max(1, [winfo screenheight $window] - [winfo pixels $window 48p])}]
+    set height [expr {min([winfo reqheight $window], $limit)}]
+    wm minsize $window [winfo reqwidth $window] $height
+    wm geometry $window [format %dx%d \
+        [expr {max([winfo reqwidth $window], [winfo width $window])}] \
+        [expr {min($limit, max($height, [winfo height $window]))}]]
+}
+
+proc ::fm7ui::body_width {width} {
+    variable window
+    $window.body.canvas itemconfigure media -width $width
+}
+
+proc ::fm7ui::place_visible {} {
+    variable window
+    update idletasks
+    set x [winfo x $window]
+    set y [winfo y $window]
+    # Keep negative coordinates used by secondary desktops intact.
+    if {$x < 0 || $y < 0} {return}
+    set border [expr {max(0, [winfo rootx $window] - $x)}]
+    set title [expr {max(0, [winfo rooty $window] - $y)}]
+    set right [expr {$x + [winfo width $window] + 2 * $border}]
+    set bottom [expr {$y + [winfo height $window] + $title + $border}]
+    set edge [winfo pixels $window 4p]
+    if {$right > [winfo screenwidth $window] - $edge} {
+        set x [expr {max(0, $x + [winfo screenwidth $window] - $edge - $right)}]
+    }
+    if {$bottom > [winfo screenheight $window] - $edge} {
+        set y [expr {max(0, $y + [winfo screenheight $window] - $edge - $bottom)}]
+    }
+    wm geometry $window +$x+$y
+}
+
+proc ::fm7ui::body_region {} {
+    variable window
+    $window.body.canvas configure -scrollregion [$window.body.canvas bbox all]
+}
+
+proc ::fm7ui::body_scrollbar {first last} {
+    variable window
+    $window.body.scroll set $first $last
+    if {$first <= 0 && $last >= 1} {
+        grid remove $window.body.scroll
+    } else {
+        grid $window.body.scroll -row 0 -column 1 -sticky ns
+    }
+}
+
+proc ::fm7ui::body_wheel {units} {
+    variable window
+    set target [winfo containing [winfo pointerx $window] [winfo pointery $window]]
+    if {$target eq "" || [winfo class $target] eq "TCombobox"} {return}
+    foreach prefix [list $window.body $window.body.canvas.content.drives $window.body.canvas.content.tape] {
+        if {$target eq $prefix || [string match $prefix.* $target]} {
+            $window.body.canvas yview scroll $units units
+            return
+        }
+    }
+}
+
+proc ::fm7ui::body_focus {target} {
+    variable window
+    if {![winfo exists $target] || ![winfo ismapped $window]} {return}
+    if {![string match $window.body.canvas.content.drives.* $target] && ![string match $window.body.canvas.content.tape.* $target]} {return}
+    set canvas $window.body.canvas
+    set height [winfo height $window.body.canvas.content]
+    set top [expr {[winfo rooty $target] - [winfo rooty $window.body.canvas.content]}]
+    set bottom [expr {$top + [winfo height $target]}]
+    set visibleTop [$canvas canvasy 0]
+    set visibleHeight [winfo height $canvas]
+    set margin [$canvas cget -yscrollincrement]
+    if {$top < $visibleTop} {
+        $canvas yview moveto [expr {double(max(0, $top - $margin)) / max(1, $height)}]
+    } elseif {$bottom > $visibleTop + $visibleHeight} {
+        $canvas yview moveto [expr {double($bottom - $visibleHeight + $margin) / max(1, $height)}]
+    }
 }
 
 proc ::fm7ui::set_drive {drive inserted writable basename fullpath imageLabels index} {
@@ -245,7 +324,7 @@ proc ::fm7ui::accept_archive {drive fullpath} {
 
 proc ::fm7ui::request_image {drive} {
     variable window
-    set wanted [$window.drives.d$drive.images.choice current]
+    set wanted [$window.body.canvas.content.drives.d$drive.images.choice current]
     request image $drive $wanted
     render $drive
 }
@@ -332,7 +411,11 @@ proc ::fm7ui::create {{visible 0}} {
     wm title $window "FM-7 ディスク・テープ設定"
     wm protocol $window WM_DELETE_WINDOW ::fm7ui::request_close
     bind $window <Escape> {::fm7ui::request_close; break}
-    bind $window <Control-F1> {focus .fm7disk.drives.d0.actions.choose; break}
+    bind $window <Control-F1> {focus .fm7disk.body.canvas.content.drives.d0.actions.choose; break}
+    bind $window <MouseWheel> {::fm7ui::body_wheel [expr {-int(ceil(abs(%D) / 120.0)) * (%D < 0 ? -1 : 1)}]}
+    bind $window <Button-4> {::fm7ui::body_wheel -1}
+    bind $window <Button-5> {::fm7ui::body_wheel 1}
+    bind $window <FocusIn> {::fm7ui::body_focus %W}
     if {[lsearch -exact [font names] ::fm7ui::titleFont] < 0} {
         font create ::fm7ui::titleFont {*}[font actual TkDefaultFont]
     }
@@ -350,11 +433,25 @@ proc ::fm7ui::create {{visible 0}} {
     grid $window.header.title -sticky w
     grid $window.header.note -sticky w -pady {6p 0}
     grid $window.header -row 0 -column 0 -sticky ew
-    ttk::frame $window.drives -padding {18p 0 18p 0}
-    grid $window.drives -row 1 -column 0 -sticky nsew
-    grid columnconfigure $window.drives 0 -weight 1
+    ttk::frame $window.body
+    canvas $window.body.canvas -highlightthickness 0 -borderwidth 0 -height 1 -width 1 \
+        -background [ttk::style lookup TFrame -background] -yscrollincrement 20 \
+        -yscrollcommand ::fm7ui::body_scrollbar
+    ttk::scrollbar $window.body.scroll -orient vertical -command [list $window.body.canvas yview]
+    ttk::frame $window.body.canvas.content
+    $window.body.canvas create window 0 0 -anchor nw -window $window.body.canvas.content -tags media
+    bind $window.body.canvas <Configure> {::fm7ui::body_width %w}
+    bind $window.body.canvas.content <Configure> ::fm7ui::body_region
+    grid $window.body.canvas -row 0 -column 0 -sticky nsew
+    grid columnconfigure $window.body 0 -weight 1
+    grid rowconfigure $window.body 0 -weight 1
+    grid columnconfigure $window.body.canvas.content 0 -weight 1
+    grid $window.body -row 1 -column 0 -sticky nsew
+    ttk::frame $window.body.canvas.content.drives -padding {18p 0 18p 0}
+    grid $window.body.canvas.content.drives -in $window.body.canvas.content -row 0 -column 0 -sticky ew
+    grid columnconfigure $window.body.canvas.content.drives 0 -weight 1
     foreach d {0 1} {
-        set c $window.drives.d$d
+        set c $window.body.canvas.content.drives.d$d
         ttk::labelframe $c -text " ドライブ$d " -padding {14p 10p}
         ttk::label $c.status -text "未挿入"
         ttk::entry $c.path -state readonly -textvariable ::fm7ui::path($d) -width 54
@@ -404,7 +501,7 @@ proc ::fm7ui::create {{visible 0}} {
     grid $window.footer.close -row 2 -column 1 -sticky e
     grid $window.footer.gamepad -row 2 -column 0 -sticky w
     grid columnconfigure $window.footer 1 -weight 1
-    grid $window.footer -row 3 -column 0 -sticky ew
+    grid $window.footer -row 2 -column 0 -sticky ew
     grid columnconfigure $window 0 -weight 1
     grid rowconfigure $window 1 -weight 1
     update idletasks
@@ -418,9 +515,11 @@ proc ::fm7ui::show {{drive 0}} {
     valid_drive $drive
     if {![winfo exists $window]} {create}
     set closing 0
+    fit_minimum
     wm deiconify $window
+    place_visible
     raise $window
-    focus $window.drives.d$drive.actions.choose
+    focus $window.body.canvas.content.drives.d$drive.actions.choose
 }
 
 namespace eval ::fm7ui {
@@ -432,7 +531,7 @@ namespace eval ::fm7ui {
 }
 proc ::fm7ui::create_tape {} {
     variable window
-    set c $window.tape
+    set c $window.body.canvas.content.tape
     ttk::labelframe $c -text " テープ · 読み取り専用 " -padding {14p 10p}
     ttk::label $c.status -text "未挿入"
     ttk::entry $c.path -state readonly -textvariable ::fm7ui::tapePath -width 54
@@ -454,20 +553,20 @@ proc ::fm7ui::create_tape {} {
     grid $c.fast -sticky w -pady {6p 0}
     grid $c.error -sticky ew
     grid columnconfigure $c 0 -weight 1
-    grid $c -row 2 -column 0 -sticky ew -padx 18p -pady {8p 0}
+    grid $c -in $window.body.canvas.content -row 1 -column 0 -sticky ew -padx 18p -pady {8p 0}
     render_tape
 }
 proc ::fm7ui::render_tape {} {
     variable window
     variable recovery
     variable tapeInserted
-    if {![winfo exists $window.tape]} {return}
-    $window.tape.status configure -text [expr {$tapeInserted ? "挿入済み · 読み取り専用" : "未挿入"}]
-    $window.tape.actions.choose configure -text [expr {$tapeInserted ? "テープを交換…" : "テープを挿入…"}]
-    $window.tape.actions.choose state [expr {$recovery ? "disabled" : "!disabled"}]
-    $window.tape.fast state [expr {$recovery ? "disabled" : "!disabled"}]
+    if {![winfo exists $window.body.canvas.content.tape]} {return}
+    $window.body.canvas.content.tape.status configure -text [expr {$tapeInserted ? "挿入済み · 読み取り専用" : "未挿入"}]
+    $window.body.canvas.content.tape.actions.choose configure -text [expr {$tapeInserted ? "テープを交換…" : "テープを挿入…"}]
+    $window.body.canvas.content.tape.actions.choose state [expr {$recovery ? "disabled" : "!disabled"}]
+    $window.body.canvas.content.tape.fast state [expr {$recovery ? "disabled" : "!disabled"}]
     foreach action {eject rewind} {
-        $window.tape.actions.$action state [expr {$recovery || !$tapeInserted ? "disabled" : "!disabled"}]
+        $window.body.canvas.content.tape.actions.$action state [expr {$recovery || !$tapeInserted ? "disabled" : "!disabled"}]
     }
 }
 proc ::fm7ui::set_tape {inserted path member} {

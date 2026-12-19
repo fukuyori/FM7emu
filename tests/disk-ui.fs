@@ -34,7 +34,7 @@ UI-TRY-INIT [IF]
  T{ 0 DISK-INSERTED? -> FALSE }T
  DISK-TK-POLL
  T{ 0 DISK-INSERTED? 0 DISK-WRITABLE? FDC-PRESENT @ -> TRUE FALSE TRUE }T
- T{ S" .fm7disk.drives.d0.path get" TCL-EVAL
+ T{ S" .fm7disk.body.canvas.content.drives.d0.path get" TCL-EVAL
   S" build/ui ' [x] 日本語.d77" COMPARE -> 0 }T
  S" set ::fm7ui::checked(0) 1; ::fm7ui::request_write 0" TCL
  T{ 0 DISK-WRITABLE? -> FALSE }T
@@ -51,7 +51,7 @@ UI-TRY-INIT [IF]
  T{ 0 DISK-DIRTY? -> FALSE }T
  S" image 0 1" DISK-TK-ACCEPT
  T{ 0 CELLS PLAYER-IMAGES + @ 0 DISK-WRITABLE? -> 1 FALSE }T
- T{ S" .fm7disk.drives.d0.images.choice current" TCL-EVAL S" 1" COMPARE -> 0 }T
+ T{ S" .fm7disk.body.canvas.content.drives.d0.images.choice current" TCL-EVAL S" 1" COMPARE -> 0 }T
  S" image 0 0" DISK-TK-ACCEPT
  T{ 0 0 0 DISK-CONTEXT D88-SECTOR-AT 16 + C@ -> $5A }T
  S" write 0 1" DISK-TK-ACCEPT
@@ -99,7 +99,7 @@ UI-TRY-INIT [IF]
  S" build/ui-many-images.d77" 1 DISK-TK-INSERT
  1 64 DISK-TK-SET-IMAGE DISK-TK-REFRESH-ALL
  T{ S" llength [dict get $::fm7ui::state(1) labels]" TCL-EVAL S" 65" COMPARE -> 0 }T
- T{ S" .fm7disk.drives.d1.images.choice current" TCL-EVAL S" 64" COMPARE -> 0 }T
+ T{ S" .fm7disk.body.canvas.content.drives.d1.images.choice current" TCL-EVAL S" 64" COMPARE -> 0 }T
  \ No machine frame is run by any controller operation above after this marker.
  12345 MACHINE-CYCLES ! DISK-TK-REFRESH-ALL
  T{ MACHINE-CYCLES @ -> 12345 }T

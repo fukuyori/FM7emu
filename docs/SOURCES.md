@@ -172,6 +172,8 @@ FM7emuでは連続部分を直接RAMへ割り当て、32バイト単位のオフ
 
 段階5のFDC転送はMB8876A/77Aデータシートを参照した。先頭の書き込みDRQを3バイト時間以内に処理しない場合の中止と、途中で取り逃したバイトを0にする詳細は、互換コントローラーの[WD FD179X-01、1979年10月](https://bitsavers.trailing-edge.com/components/westernDigital/FD179X-01_Data_Sheet_Oct1979.pdf)のWRITE SECTOR手順を参考にした。実機一致を検証したものではなく、回転ギャップとwrite gateはセクター等間隔の近似に含まれる。
 
+#3314では富士通MB8876A/77A p4-32〜4-36のコマンド・status・MFM送信例を画像で再照合し、WD資料p13〜14のWRITE TRACKフロー・本文・制御バイト表とp17を補助参照した。先頭DRQ猶予についてWD本文とフローの違いも記録した。資料の固定ハッシュ、採取した両ゲームの形式、初回実装の近似と検証範囲は[WRITE_TRACK_SPEC.md](WRITE_TRACK_SPEC.md)。資料・私有streamはGitへ含めず、他エミュレーターのコードは取り込んでいない。
+
 CPU拡張IRQは段階5で保留したが、#2954でFD02 bit4/MFDとFD03 bit3、カード比較、YS、出版社調査の内蔵MFDカード回路を照合した。その後の承認で#3019にマスク付きIRQと回転位置修正を実装。FD03はFDCを解除せずFD18で解除、READ ADDRESS/READ/WRITEは探索開始後の最寄りIDを選ぶ。E待ちは開始時に一度。メーカー回路資料・型番の追加照合は#3018。[具体的な根拠・実装・検証](FDC_REVIEW.md)。
 
 D88パーサーは指定済みのPC8801emuからMIT表示を維持して移植した。`licenses/PC8801emu-MIT.txt` を同梱する。MAMEやQUASI88は形式上の事実の参照であり、C/C++コードは取り込んでいない。
