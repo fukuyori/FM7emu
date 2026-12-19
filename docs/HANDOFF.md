@@ -1,5 +1,13 @@
 # 引継ぎ（2026-12-19 境界設計追記）
 
+## 最新：0.15.5対応と常駐通信ゲート合格（#3261/#3241）
+
+レモンのIssue対応済み連絡後、Issue10のclosed/completed・対応コメントと、既存Windows Sigma0.15.5を確認。STDOUT-BINARY/DIAGNOSTICS-TO-STDERRの10ケースはすべて合格。常駐子の通信も31正常応答・132チェック、子単体18ケースが合格した。[SIGMA_PROC_BINARY.md](SIGMA_PROC_BINARY.md)を現在の到達点とする。
+
+最大128KiB、同じ子で20回継続、分割送受信、stderr128KiB排出、正常停止/EOF、不正header、途中EOF、期限切れTERM/明示KILLとFREE、対象子残留0を確認。音源とROMはまだ接続していない。通信成立は性能改善や本体採用の証拠ではない。
+
+次は既存同期音源を通常VMの子で動かし、PCM・値状態の一致と起動/通信込み時間を確認する。#3070等の音声問題は未解決。Windowsパイプのみで、今回他OS/console/SAVESYS/全体試験は未検証。証拠build/stdio-3261とbuild/proc-binary-3261、私有FM7emu/proc-binary-3261-20261219T1655。製品src/play.fs・Sigma本体は未変更。
+
 ## 最新状態（#3250 Sigma機能要望の投稿）
 
 レモンの承認で[ForthSigma Issue #10](https://github.com/fukuyori/ForthSigma/issues/10)「Windowsの子プロセス間通信で標準出力を生バイナリにし、診断を分離したい」を投稿した。既存Issue 1〜9に重複なし、再現コード再実行で0/257/0・False・Trueを確認。投稿後にopenと題名・本文一致を再取得した。投稿本文は[SIGMA_BINARY_STDIO_REQUEST.md](SIGMA_BINARY_STDIO_REQUEST.md)。

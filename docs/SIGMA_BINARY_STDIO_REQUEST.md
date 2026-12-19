@@ -1,5 +1,7 @@
 # Sigmaへの機能要望（Issue #10投稿済み）
 
+追記：Issue #10はclosed/completed。Windowsの既存0.15.5で正式APIの全byte一致・診断分離を確認し、常駐通信ゲートを再開して合格した。[確認結果](SIGMA_PROC_BINARY.md)。以下の投稿本文は当時の再現・要望として保持する。
+
 2026-12-19、#3250。レモンの承認により[ForthSigma Issue #10](https://github.com/fukuyori/ForthSigma/issues/10)へ投稿した。既存Issue 1〜9と検索結果に重複なし。投稿後にopenと題名・本文一致を再取得して確認した。以下は投稿本文の記録。Sigma側の対応と常駐バイナリ通信の成立は未確認。
 
 ## 題名
