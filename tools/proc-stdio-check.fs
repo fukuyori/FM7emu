@@ -1,0 +1,84 @@
+\ Probe actual PROC pipes before adopting a binary wire format. Windows. MIT.
+REQUIRE-EXTENSION ALSO EXTENSION
+CREATE PS-INPUT 256 ALLOT CREATE PS-CRLF 257 ALLOT
+CREATE PS-OUTPUT 4096 ALLOT CREATE PS-ERROR 4096 ALLOT
+ALIGN CREATE PS-TARGETS 3 TASK-WAIT-TARGET-CELLS * CELLS ALLOT
+ALIGN CREATE PS-EVENTS 3 TASK-WAIT-EVENT-CELLS * CELLS ALLOT
+VARIABLE PS-PROC VARIABLE PS-IN VARIABLE PS-OUT VARIABLE PS-ERR
+VARIABLE PS-SENT VARIABLE PS-RECEIVED VARIABLE PS-ERROR-BYTES
+VARIABLE PS-OUT-EOF VARIABLE PS-ERR-EOF VARIABLE PS-STARTED
+VARIABLE PS-RAW-CASES VARIABLE PS-TEXT-CASES
+-4970 CONSTANT PS-DEADLINE-ERROR
+: PS-SETUP ( -- )
+ 256 0 DO I PS-INPUT I + C! LOOP
+ PS-INPUT PS-CRLF 10 MOVE 13 PS-CRLF 10 + C!
+ PS-INPUT 10 + PS-CRLF 11 + 246 MOVE ;
+: PS-STOP-CHILD { | state code -- }
+ PS-PROC @ 0= IF EXIT THEN
+ PS-PROC @ 0 PROC-WAIT THROW TO code TO state
+ state 1 = IF
+  PS-PROC @ PROC-TERM THROW
+  PS-PROC @ 2000 PROC-WAIT THROW TO code TO state
+  state 1 = IF PS-PROC @ PROC-KILL THROW
+   PS-PROC @ 2000 PROC-WAIT THROW TO code TO state THEN
+  state 1 = ABORT" child stop unconfirmed"
+ THEN
+ PS-PROC @ PROC-FREE THROW 0 PS-PROC ! ;
+: PS-TARGET! { kind file mask index | target -- }
+ PS-TARGETS index TASK-WAIT-TARGET-CELLS * CELLS + TO target
+ kind target ! file target CELL+ ! mask target 2 CELLS + ! ;
+: PS-START { child length -- }
+ PROC-NEW THROW PS-PROC !
+ S" C:/Program Files/FORTH Sigma/sigma.exe" PS-PROC @ PROC-ARG THROW
+ child length PS-PROC @ PROC-ARG THROW S" ." PS-PROC @ PROC-CWD THROW
+ PS-PROC @ PROC-START THROW
+ PS-PROC @ PROC-STDIN THROW PS-IN ! PS-PROC @ PROC-STDOUT THROW PS-OUT !
+ PS-PROC @ PROC-STDERR THROW PS-ERR !
+ PS-TARGETS 3 TASK-WAIT-TARGET-CELLS * CELLS ERASE
+ TASK-WAIT-IO PS-OUT @ 1 0 PS-TARGET!
+ TASK-WAIT-IO PS-ERR @ 1 1 PS-TARGET!
+ TASK-WAIT-CLOCK 0 1 2 PS-TARGET!
+ 0 PS-SENT ! 0 PS-RECEIVED ! 0 PS-ERROR-BYTES !
+ FALSE PS-OUT-EOF ! FALSE PS-ERR-EOF ! UTIME DROP PS-STARTED ! ;
+: PS-READ { buffer countvar file eofvar | count eof error -- }
+ countvar @ 4096 >= ABORT" diagnostic buffer overflow"
+ buffer countvar @ + 11 4096 countvar @ - MIN file READ-AVAILABLE
+ TO error TO eof TO count count countvar +! eof eofvar ! error THROW ;
+: PS-PUMP { | accepted error -- }
+ BEGIN PS-OUT-EOF @ PS-ERR-EOF @ AND 0= WHILE
+  PS-SENT @ 256 < IF
+   PS-INPUT PS-SENT @ + 7 256 PS-SENT @ - MIN PS-IN @ WRITE-AVAILABLE
+   TO error TO accepted accepted PS-SENT +! error THROW
+  THEN
+  PS-OUT-EOF @ 0= IF PS-OUTPUT PS-RECEIVED PS-OUT @ PS-OUT-EOF PS-READ THEN
+  PS-ERR-EOF @ 0= IF PS-ERROR PS-ERROR-BYTES PS-ERR @ PS-ERR-EOF PS-READ THEN
+  UTIME DROP PS-STARTED @ - 5000000 > IF PS-DEADLINE-ERROR THROW THEN
+  PS-OUT-EOF @ PS-ERR-EOF @ AND 0= IF
+   PS-TARGETS 3 PS-EVENTS 3 5 TASK-WAIT-MANY THROW 2DROP
+  THEN
+ REPEAT ;
+: PS-CHECK-REPLY { | state code -- }
+ PS-PROC @ 2000 PROC-WAIT THROW TO code TO state
+ state 2 <> code 0<> OR ABORT" unexpected child exit"
+ PS-SENT @ 256 <> PS-ERROR-BYTES @ 0<> OR ABORT" unexpected stream counts"
+ ." input=" PS-SENT @ . ." stdout=" PS-RECEIVED @ .
+ PS-RECEIVED @ 256 = IF
+  PS-INPUT 256 PS-OUTPUT 256 COMPARE ABORT" unexpected stdout bytes"
+  1 PS-RAW-CASES +! ." RAW-STDOUT-OK" CR
+ ELSE
+  PS-RECEIVED @ 257 <> ABORT" unexpected stdout length"
+  PS-CRLF 257 PS-OUTPUT 257 COMPARE ABORT" unexpected transformation"
+  1 PS-TEXT-CASES +! ." STDOUT-CRLF-CONFIRMED" CR
+ THEN ;
+: PS-CASE { child length | error cleanup-error -- }
+ child length TYPE CR
+ child length ['] PS-START CATCH TO error error IF 2DROP THEN
+ error 0= IF ['] PS-PUMP CATCH TO error THEN
+ error 0= IF ['] PS-CHECK-REPLY CATCH TO error THEN
+ ['] PS-STOP-CHILD CATCH TO cleanup-error
+ error IF cleanup-error DROP error THROW THEN cleanup-error THROW ;
+PS-SETUP
+S" prototypes/proc-stdio-child.fs" PS-CASE
+S" prototypes/proc-stdio-available-child.fs" PS-CASE
+." raw_cases=" PS-RAW-CASES @ . ." translated_cases=" PS-TEXT-CASES @ . CR
+." PROC-STDIO-CHECK-COMPLETED" CR BYE

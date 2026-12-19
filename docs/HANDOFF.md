@@ -1,5 +1,15 @@
 # 引継ぎ（2026-12-19 境界設計追記）
 
+## 最も新しい状態（#3241 常駐別SIGMA試作の開始）
+
+レモンが常駐別SIGMA案を選択し、最初のバイナリ通信ゲートへ着手したが、Windows0.15.4のstdoutの制約で停止した。詳細[SIGMA_PROC_STDIO.md](SIGMA_PROC_STDIO.md)。
+
+- STDINで読んだ全0〜255の256byteは、STDOUTのWRITE-FILE/WRITE-AVAILABLE双方でLF→CRLFとなり257byte。PythonとForth親のPROC-*両方で確認、終了0。STDERRは256byte一致。意図的ABORT診断はstdoutに出た。
+- 固定版host_file_stdio.cはCRT text変換を保持し、STDINだけbinary modeへ設定。調査した公開API・files dispatch・mainの範囲でraw stdout/診断分離の正式切替は確認できず、未確認のAPIやCRT変更を使っていない。
+- 今回の診断子の終了・PROC-FREEと残留0を確認。常駐wire/大packet/破損/途中EOF/異常終了回収/音源は未検証。未実行の子draftはbuild/proc-binary-3241/draftsに退避。
+- #3242の契約確認のみ完了対象。#3241/#3243/#3244は未完了維持。次はSigmaへの機能要望投稿（文案作成済み、推奨）・stderr通信への役割変更・ASCII符号化の選択を確認する。Issueは未投稿、Sigma本体や通信仕様の変更は未承認。
+- 証拠build/proc-binary-3241、私有FM7emu/proc-binary-3241-20261219T1235。製品src/play.fs・Sigma本体は未変更。従来のPython cache1ファイルはGit対象外のまま。#3070等の音声問題は未解決。
+
 ## 最新状態（#3234 TASK費用切り分け）
 
 レモンの承認で計算なし・同サイズECHO・状態codec・音源0/799サンプルを比較した。詳細[SIGMA_AUDIO_TASK_COST.md](SIGMA_AUDIO_TASK_COST.md)。
