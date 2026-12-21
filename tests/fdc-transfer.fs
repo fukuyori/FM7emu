@@ -62,10 +62,10 @@ T{ XFER-ID 2 + C@ FDC-DRQ @ -> 2 TRUE }T
 FRESH-READ FDC-NEXT @ FDC-TO
 S" build/fdc-read-fixture.d77" 0 0 DISK-OPEN FDC-NEXT @ FDC-TO
 T{ FDC-BUSY @ FDC-ERROR @ -> FALSE $10 }T
-\ Unsupported write-track never mutates data or dirty state.
+\ Write-track on a read-only disk is rejected before accepting stream data.
 FDC-RESET $80 $FD1D FDC-WRITE $F0 $FD18 FDC-WRITE
 $12 $FD1B FDC-WRITE FDC-NEXT @ FDC-TO
-T{ FDC-ERROR @ 0 DISK-DIRTY? -> $10 FALSE }T
+T{ FDC-ERROR @ 0 DISK-DIRTY? -> $40 FALSE }T
 ALSO FM7-D88
 T{ 0 0 0 DISK-CONTEXT D88-SECTOR-AT 16 + C@ -> $41 }T
 PREVIOUS

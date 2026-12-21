@@ -86,7 +86,7 @@ Game Pack 1の白い文字枠は漢字ROMの接続で解消し、#2987で任意�
 
 プレイヤーのディスク指定とCtrl+F1の交換画面は実装済み。画面表示中はCPUを進めず、音声デバイスを閉じ、復帰時に時間の基準と操作キーの保持状態を合わせる。本体接続後のTcl/Tk設定画面は利用者確認済み。2026-12-18に旧画面の確認待ちを解消し、tque #2854・#2858を完了にした。実行例と救済保存先はREADME、実キー手順はMANUAL_TEST.md。Windowsの個別条件は#2962～#2964、Linuxは#2965、macOSは#2966で検証する。
 
-- READ TRACKとWRITE TRACKは未実装としてstatus10を返す。Wizardry/Hydlide IIのFORMATでF4要求を確認済み。標準2Dの送信形式と本体実装・保存の対応範囲は[WRITE_TRACK_SPEC.md](WRITE_TRACK_SPEC.md)。診断shimの採取結果をFORMAT成功とは扱わない。
+- READ TRACKは未実装としてstatus10を返す。WRITE TRACKは標準2D MFMの16×256byteを実装し、空track追加・全置換・D77再構築とサイズ変更後保存に対応する。対応範囲と本体FORMATの検証結果は[WRITE_TRACK_SPEC.md](WRITE_TRACK_SPEC.md)。診断shimの採取結果をFORMAT成功とは扱わない。
 - #3019で内蔵カード方式のIRQを接続した。カードあり・INTRQ・FD02 D4許可を条件としてCPU IRQとFD03 D3へ反映する。FD03/FD1F読出しはFDC要因を消さず、FD18読出しで解除する。キー・タイマーの解除は独立。メーカー図/型番の追加照合は#3018。[実装と検証](FDC_REVIEW.md)。
 - 回転は300rpm・セクター等間隔の近似。READ ADDRESS/READ/WRITEは現在位置より後に来る最寄りの適合IDを選ぶ。E待ち60000CPUサイクルは探索前にコマンド当たり一度だけ適用し、複数セクターで繰り返さない。D88に記録されないアドレスCRCは再計算する。
 - FDCクロック1MHzとモーター極性はMAMEのFM-7構成を参照したモデルで、実機計測は未実施。

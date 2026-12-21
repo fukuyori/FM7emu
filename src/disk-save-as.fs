@@ -28,4 +28,4 @@ CREATE DISK-AS-PATH 2048 ALLOT VARIABLE DISK-AS-LENGTH
  DISK-AS-PATH state DISK>PATH + length MOVE length state DISK>PATH-LENGTH + !
  FALSE state DISK>ZIP + ! 0 state DISK>MEMBER-LENGTH + !
  TRUE state DISK>WRITE + ! FALSE state DISK>DIRTY + !
- 0 memory bytes CRC32 state DISK>CRC + ! ;
+ 0 memory bytes CRC32 state DISK>CRC + ! bytes state DISK>SOURCE-LENGTH + ! ;

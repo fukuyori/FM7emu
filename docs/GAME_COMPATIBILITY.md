@@ -1,5 +1,11 @@
 # ディスクゲームの互換性調査
 
+## 標準2D WRITE TRACKと新規FORMAT（2026-12-21、#3343）
+
+製品FDCで空imageからの新規FORMATを検証した。Hydlide IIとWizardryの各80trackすべてerror0・Lost Data0。Hydlideは続く初期化3sectorの書込み・同一パス保存後、新規媒体で`FMT03347`を作成・保存し、別processで名前と属性13/12/12を読み直して本編mapへ到達した。Wizardryは1248sectorのコピーもerror0で複製完了画面を確認し、保存D77の対象payloadが元媒体と全byte一致した。
+
+D77再構築はサイズの増減とbundle保持に対応し、独立Python検査・全52試験が成功した。参照媒体2件・ROM5件と、読取専用再読込元の保存ファイルはSHA256不変。実キー・実聴取・ゲーム全体の互換性を確認した結果ではない。Wizardryのmaster判定#3308は未解決。詳細と証拠は[WRITE_TRACK_SPEC.md](WRITE_TRACK_SPEC.md)末尾。以下は実装前の調査履歴として読む。
+
 ## Wizardry複製・Hydlide USER DISKの追加調査（2026-12-19）
 
 ### Wizardry（#3280/#3295/#3296/#3308）
