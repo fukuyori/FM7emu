@@ -39,3 +39,18 @@ python3 tools/run-tail-probe.py \
 owned_children_cpu_user/system_secondsは、測定したSigmaと回収したown子のCPU時間であり、メインタスクだけの値ではない。監視Python自身のCPU時間は含めない。`clock-cost.fs`のUTIME反復は参考値で、変数操作・展開・共通row記録を含む観測負荷全体の補正には使わない。
 
 証拠は私有共有先`FM7emu/tail-probe-3378/`と`build/tail-probe-3378/`。ROM・PCM・状態blob・元診断コピーはGit/配布物へ含めない。
+
+## 600frame直列実測（#3380、2026-12-21）
+
+Sigma0.15.6で非計時/計時/計時/非計時を各600測定frame、同じ軽監視で直列実行した。全4runが終了0、各600行のTAIL、準備込み780frame、生成479146sample、SYNTH-INDEX=622889。queue-gap/underrun/lostはいずれも全0。元診断・preparedコピー・orchestrator・runtime/include・製品src/ROM・Git差分は各run前後で一致し、own子の後始末も成功した。
+
+| run | BLOCK測定秒 | 起動込み秒 | own子CPU合計秒 |
+|---|---:|---:|---:|
+| 1 非計時 | 9.981992 | 12.264582 | 12.057362 |
+| 2 計時 | 9.982313 | 12.264690 | 12.058075 |
+| 3 計時 | 9.981238 | 12.264481 | 12.067043 |
+| 4 非計時 | 9.981917 | 12.264474 | 12.564297 |
+
+own子CPU合計にはSigmaの補助thread/processも入り、壁時計より大きくなる場合がある。この表だけで計時追加の費用を確定せず、行内訳と共通処理を#3381で照合する。費用測定を目的とした短いrunの検出0は、供給切れへの対策の成否を示すものではない。
+
+回収9ファイルのremote/local SHA256一致とTAILのframe/生成数/計時欄を検査した。証拠は私有`FM7emu/tail-probe-3378/cost-3380/`、`build/tail-cost-3380/verified.json`と`verify.py`。
