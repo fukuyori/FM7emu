@@ -92,3 +92,5 @@ own子CPUは計時2本で非計時2本より合計1.161877秒多いが、同じ�
 選択済み#3388の範囲は最大4runの準備・採取・評価までであり、A/Bは自動開始しない。私有解析証拠は`build/tail-ring-3392/`。完了記録には独立計算の照合とcommit/remoteを追記する。
 
 #3427は生log/metaから別計算し、4runのBLOCK/RING・全6区間sum/min/max・GEN/FLUSH合算が主解析と一致した。監視は各302sample・skip0。WRITEはFLUSHに内包されるため加算しない。照合結果は`build/tail-ring-3392/review.json`と`crosscheck.json`。
+
+#3389の固定状態ベンチを完了。3SSG CLOCK先頭検査だけをfast閉区間専用の私有経路で省いた候補は、通常9.1191265ms→候補8.9249795ms（2.129009%減）。4runのPCM/音源状態全byte一致、774条件とMARK3例外、実測seedの798fast呼出しを検査した。次の判断は[FIXED_SYNTH_BENCH.md](FIXED_SYNTH_BENCH.md)：推奨A #3434製品反映＋回帰/実デバイス対照40分、B #3435追加候補の私有比較20分。製品反映はこのベンチの完了には含めない。
