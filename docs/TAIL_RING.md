@@ -51,3 +51,18 @@ python3 tools/analyze-tail-ring.py --data /private/run-data \
 ```
 
 最大4runの記録を評価し、追加が必要な場合は対応方法・時期・判断事項をレモンへ示し、実作業をtqueへ登録する。PCM・状態blob・元診断・生ログは私有共有先に保持し、Git/配布物へ含めない。準備の証拠は`FM7emu/tail-ring-3390/`と`build/tail-ring-3390/`。
+
+## 長時間測定（#3391、2026-12-21）
+
+Linux既存Sigma 0.15.6で、全列挙監視を共通とした各18000frameのABBAを実行した。
+
+| run | 条件 | 測定区間μs | gap / underrun / lost | event保存 / 超過 |
+|---|---|---:|---|---|
+| 1 | 非計時 | 299465343 | 0 / 0 / 0 | 0 / 0 |
+| 2 | 計時 | 299465519 | 0 / 0 / 0 | 0 / 0 |
+| 3 | 計時 | 299465739 | 0 / 0 / 0 | 0 / 0 |
+| 4 | 非計時 | 299465400 | 0 / 0 / 0 | 0 / 0 |
+
+全終了0、deadlineなし、入力固定、own子残留なし、main読取エラー0。各runの生成14374368sample、CPU区間生成0、queue読取17999・最大1回/frame・複数回frame0。全6区間の18000件集計と末尾32行が解析器の照合に通った。回収9ファイルはremote/local SHA256一致。固定比較には元診断/prepared/generator/runtime/include/src/ROM/Git/orchestratorを含む。
+
+生データは私有共有先`FM7emu/tail-ring-3390/experiment-3391-20261221T1922/`、Windows回収・hash一覧・照合結果は`build/tail-ring-3391/`。4runで途切れは発生しておらず、発生直前のGEN/FLUSH対応についての判断材料は増えていない。費用内訳と次の対応は#3392で評価する。
