@@ -221,6 +221,12 @@ phases.fsと診断用srcを変えず、外側のPythonから約1秒ごとに/pro
 
 Linuxソース/ROM60ファイル、診断用コピー、既存Git差分は計測前後一致。証拠はbuild/audio-gap-samples-3201と私有共有先FM7emu/audio-gap-samples-3201。製品コード・48kHz・音量・閾値は変更せず、製品全体試験は未実施。
 
+## 軽監視対照ランナーの準備（#3315、2026-12-21）
+
+`tools/linux-monitor-abba.py`を追加した。A/Bともmain-task stat/schedstat/周波数と絶対時刻に基づく1秒採取を共通化し、Bだけ全process列挙を加える。現在インストール済みのSigma0.15.6で短いA/B各120測定frame試走が終了0、入力runtime/include91・製品src/ROM60・診断56ファイルと既存Git差分が前後一致。各条件5sample、main取得失敗0、host sampleはA0/B5、own子残留なし。LinuxのPython10試験も成功した。0.15.5は利用者指定ではなく過去の測定環境であり、旧結果とは条件を分けて読む。
+
+使い方・採取時刻・子孫回収・失敗時の停止条件は[MONITOR_ABBA.md](MONITOR_ABBA.md)。準備成功と短い試走を監視の因果関係や供給切れ解消の根拠にはしない。18000frame×ABBAの#3316とEVENT/BLOCK照合の#3317へ続く。証拠は私有`FM7emu/light-monitor-3315/`。
+
 ## 監視off/onの固定条件対照（#3303/#3304、2026-12-19）
 
 0.15.5実体と全include計91ファイル、保護source/ROM60ファイル、診断56ファイル、Git差分を各run前後・4run間で照合して一致を確認した。同じ18000フレームをoff/on/on/offの順で直列実行。offはhost監視を省略するが、既存のフレームごとの時刻/queue計測は両条件とも残る。OS・affinity・他process・音量等の設定は変更していない。
