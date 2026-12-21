@@ -1,12 +1,12 @@
 # Sigma Issue #12：FM7emuへの接続・比較計画
 
-2026-12-21。レモンの「対応するタスクを検討して」に対する計画。実装開始は次の指示後。親はtque #3448、FMカード接続#2956の配下に置く。原因調査#3070/#3291とは、改善効果の検証と原因特定を区別する。
+2026-12-21。レモンの「対応するタスクを検討して」に対する計画。新版Sigmaのビルドとインストールはレモンが準備中。ロクは導入された新版を#3449で受け入れ確認し、成功後にFM7emuの開発を再開する。この流れは指示済みなので追加の着手許可待ちは設けない。Sigma本体のソース変更・ビルド・インストール・配布はロクの担当へ含めない。親はtque #3448、FMカード接続#2956の配下に置く。原因調査#3070/#3291とは、改善効果の検証と原因特定を区別する。
 
 ## 確認した前提
 
 - [Issue #12の追加対応](https://github.com/fukuyori/ForthSigma/issues/12#issuecomment-7911399667)で外部INPUTとPARTS32が実装され、[YM2608追加](https://github.com/fukuyori/ForthSigma/issues/12#issuecomment-7912674085)後もYM2203の契約を維持すると報告されている。現行の[日本語手引き](https://github.com/fukuyori/ForthSigma/blob/main/docs/GRAPHICS_AND_SOUND.ja.md#音源チップ)とwords_ymfm.zigも照合した。
 - FM7既存カードはYM2203、入力1,228,800Hz、CPU2MHz、出力48kHz。YM2203 PARTS32は16byte/frame（FM、SSG A/B/C）。YM2608の12byte形式は今回使わない。
-- 現Windowsの`C:\Program Files\FORTH Sigma\sigma.exe --version`は0.15.6。語存在probeでYM2203定数・INPUT・PARTS32・DEADLINEはすべて0だった。バージョン番号だけで採用実行体を決めず、機能とbuild/source識別子を固定する。証拠`build/native-audio-plan/api.fs`。
+- 新版導入前、22:17時点のWindowsの`C:\Program Files\FORTH Sigma\sigma.exe --version`は0.15.6。語存在probeでYM2203定数・INPUT・PARTS32・DEADLINEはすべて0だった。この既存exeを別ビルドで補う計画は撤回した。新版が提供された後、そのexeの機能と版・識別子を確認する。証拠`build/native-audio-plan/api.fs`。
 - `MAIN-RUN-TO`は`FM-CARD-NEXT`でCPU実行を区切り、割込み状態を更新する。frame末尾で音だけ生成する置換ではこの接続を満たさない。
 - playerのreset、設定画面、テープ高速化、cleanupに音声デバイスのclose/openがある。guest音源のresetと装置の停止・再開を分ける必要がある。
 - `scripts/`には現状test.ps1がある。リリースbuild/インストーラー作成スクリプトとversion-update-checklistは、標準採用後の配布整備の対象として扱う。今回リリースやパッケージは作らない。
@@ -17,11 +17,11 @@
 
 ## 実作業と依存
 
-目安は約3〜4時間。各実作業は30分未満に分けた。環境確保で別の対応が必要になれば、理由と変更見積もりを示す。開始日時・終了予定は着手時に決め、進捗はautoを使用する。
+目安は約3〜4時間（新版待ち時間を含めない）。各実作業は30分未満に分けた。提供された新版で必要APIを使えない場合は、ログ・対応方法・時期の案を示してレモンへ判断を求める。開始日時・終了予定は着手時に決め、進捗はautoを使用する。
 
 | ID | 作業 | 目安 | 依存 |
 |---|---|---|---|
-| #3449 | 機能有効Sigma・実行方法・比較入力/契約の固定 | 20分 | なし |
+| #3449 | レモンが導入する新版の受け入れ・比較条件固定 | 15分 | レモンによる新版導入完了後 |
 | #3450 | 私有adapterのbus・時刻・IRQ・ジョイスティック接続 | 25分 | 3449 |
 | #3451 | [P] PARTS32取得・既存PSG/BEEPとの混合 | 25分 | 3449 |
 | #3452 | 自作列の時刻・I/O・IRQ・PCM差分検査 | 25分 | 3450、3451 |
@@ -40,7 +40,7 @@ CPU→chipは絶対時刻を整数比で変換し、chip deadline→CPUは切上
 
 ジョイスティックのPB方向・出力ラッチと端子選択はForth側が担当し、PA読出し時刻の外部入力をnativeへ渡す。PARTS32の容量と取得件数はframe単位で扱い、部分進行・容量0/1/3・0進行・FIFO回収と再開を検査する。
 
-音源の初期化、失敗・終了時の破棄、ABORT後の残存と二重破棄を扱う。音声装置close/open・pause/rebaseでguest音源をresetしない。SAVESYS起動後はchipを再生成し、保存されたハンドル変数を置き換える。CPU/RAM・callback・host pointerを音源codecで保存した扱いにはしない。
+音源の初期化、失敗・終了時の破棄、ABORT後の残存と二重破棄を扱う。音声装置close/open・pause/rebaseでguest音源をresetしない。FM7emuのSAVESYS検証には提供されたSigmaを使用し、Sigma本体はビルドしない。SAVESYS起動後はchipを再生成し、保存されたハンドル変数を置き換える。CPU/RAM・callback・host pointerを音源codecで保存した扱いにはしない。
 
 ## 判定方法
 
