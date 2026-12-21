@@ -1,0 +1,53 @@
+# 長時間対照の分離計時リング（#3388）
+
+レモンが選んだ案1を、準備#3390・実測#3391・照合#3392へ分割して進める。32行の有限リングに「直前31完了frame＋イベント完了frame」を残し、音声供給切れ前のGEN/FLUSH/CPU/SHOWを同じframeへ対応付ける。
+
+## 準備と実行
+
+保存済み診断から私有control/timedコピーを作る。元の製品・診断・ROM、48kHz・音量・OS・CPU配置の設定は変更しない。
+
+```sh
+python3 tools/prepare-tail-ring.py \
+  --base "$HOME/Dropbox/.agent/FM7emu/audio-gap-phases" \
+  --output "$HOME/Dropbox/.agent/FM7emu/tail-ring-new" \
+  --roms /path/to/FM7emu/roms \
+  --codec /path/to/FM7emu/prototypes/audio-task-state.fs
+python3 tools/run-tail-probe.py \
+  --repo /path/to/FM7emu \
+  --probe "$HOME/Dropbox/.agent/FM7emu/tail-ring-new" \
+  --output "$HOME/Dropbox/.agent/FM7emu/tail-ring-run-new" \
+  --frames 18000 --deadline 360 --host-scan
+```
+
+非計時→計時→計時→非計時を直列実行する。前回0.15.6の1件が出た全process列挙監視を、今回は全4runへ共通に入れる。比較差はGEN/FLUSHの計時有無で、サンプルごとの時刻取得は追加しない。これは以前の軽監視だけの600frame測定とは別の条件として読む。
+
+## リングの位置と上限
+
+元GHログはPCM送信前、TPリングはMACHINE-FRAME・SHOW・PACEが戻った後に記録する。このため完了frameはGHのframe番号+1。両番号と、GHが既に取得している供給時刻を保存する。イベントframeのFLUSHにはAUDIO-FILL等の回復処理が入るので、直前31完了frameの費用と分けて評価する。
+
+GH-SAVEはイベント件数とpending件数を増やし、フレーム完了後にpending各件を通番付きで保存する。最大128イベント、超過数はdroppedへ記録する。32行リングとイベント領域の前後に16byteのcanaryを置く。計測開始時に位置・pending・集計・GH統計を初期化し、終了時にcanaryを検査する。
+
+全フレームのGEN/FLUSH/CPU/SHOW/PACE/WRITEのsum/min/max、CPU区間/全frameの生成sample数、queue読取合計・最大・複数回だったframe数も集計する。音声デバイスと窓を閉じた後に履歴を出力する。イベント時のリングコピー自体も両条件共通の追加負荷であり、次frameへの影響を過去イベントの履歴とともに読む。
+
+`RING-ROW`の14列は、完了frame、GH frame、SYNTH-INDEX、CPU生成sample数、全frame生成sample数、GEN μs、FLUSH μs、CPU μs、SHOW μs、PACE μs、直近PCM-WRITE μs、送信前queue、同frameのqueue読取回数、最後のGH供給時刻μs。初回primeはqueue=-1・読取回数0・供給時刻0で表す。複数回読んだframeのqueue/時刻は最後の値なので、解析器は今回の固定負荷に対しmax-reads=1・multi-frames=0を必須条件とする。
+
+## 準備の検証
+
+Linux Sigma0.15.6の600frameゲートで、control/timed/前回ゲートのPCM479146sample（958292byte）と音源状態35784byteが全byte一致した。人工pendingを1/33/600回目へ入れて初回・折返し・長い位置の時系列を検査。130件で保存128/超過2、同一frameの2件で通番1/2・同じ完了frame、両領域のcanary保持を確認した。人工pendingはgate.fsだけにあり、実測phases.fsには入らない。
+
+別のfaultコピーへ61回目の実行前に250ms停止を入れ、queue-gap/underrun各1・lost0を発生させた。TP完了frame241とGH frame240、queue0、同じ供給時刻が対応し、保存1/超過0。人工遅延はfaultコピーだけの検査刺激で、本測定には入らない。軽監視の短いABBA各120frameも全終了0・入力保持・後始末成功。
+
+本測定と同じ全列挙共通の短いABBA各120frameも、全終了0・入力保持・後始末成功。各120行相当の集計、生成95829sample、queue読取119回・最大1回/frameを照合した。
+
+`tools/analyze-tail-ring.py`はGH HISTORYの行数・連続frame・隣接時刻差、TP/GHの同frameと供給時刻、範囲・件数・生成数、metaの固定条件を照合する。供給切れの正例、1frameずれ、HISTORY途中行削除、drop改変、run外frameを試し、正例だけを受け入れることを確認した。
+
+## 回収と照合
+
+測定終了後にremoteの各ファイルSHA256を回収し、ローカルコピーと照合する。解析は保存済みデータに対して行う。
+
+```sh
+python3 tools/analyze-tail-ring.py --data /private/run-data \
+  --output /private/analysis-new --hash-manifest /private/remote-sha256.txt
+```
+
+最大4runの記録を評価し、追加が必要な場合は対応方法・時期・判断事項をレモンへ示し、実作業をtqueへ登録する。PCM・状態blob・元診断・生ログは私有共有先に保持し、Git/配布物へ含めない。準備の証拠は`FM7emu/tail-ring-3390/`と`build/tail-ring-3390/`。

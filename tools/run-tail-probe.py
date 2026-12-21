@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serial light-monitored control/timed tail-cost experiment on Linux (MIT)."""
+"""Serial matched-monitoring control/timed tail-cost experiment on Linux (MIT)."""
 import argparse
 import importlib.util
 import json
@@ -18,7 +18,7 @@ def source_hashes(probe):
 
 def original_inputs_fixed(prepared):
     return all(monitor.hashes([Path(name)])[name] == digest
-               for name, digest in prepared['inputs'].items())
+               for name, digest in (prepared['inputs'] | prepared.get('generators', {})).items())
 
 
 def main():
@@ -29,12 +29,13 @@ def main():
     parser.add_argument('--include', type=Path, default=Path('/usr/lib/sigma/include'))
     parser.add_argument('--frames', type=int, default=600)
     parser.add_argument('--deadline', type=float, default=60)
+    parser.add_argument('--host-scan', action='store_true', help='add the same host scan to every variant')
     args = parser.parse_args()
     if sys.platform != 'linux':
         parser.error('measurement requires Linux')
     import resource
-    if not 1 <= args.frames <= 1200 or args.deadline <= 0:
-        parser.error('frames must be 1..1200 and deadline positive')
+    if args.frames < 1 or args.deadline <= 0:
+        parser.error('frames and deadline must be positive')
     args.repo, args.probe, args.output = [p.resolve() for p in (args.repo, args.probe, args.output)]
     args.runtime, args.include = args.runtime.resolve(), args.include.resolve()
     if args.output.is_relative_to(args.repo) and not args.output.is_relative_to(args.repo / 'build'):
@@ -42,6 +43,9 @@ def main():
     if args.output.is_relative_to(args.probe):
         parser.error('output must be outside the fixed probe')
     prepared = json.loads((args.probe / 'manifest.json').read_text())
+    frame_limit = prepared.get('frame_limit', 1200)
+    if args.frames > frame_limit:
+        parser.error(f'prepared probe allows at most {frame_limit} frames')
     if not original_inputs_fixed(prepared):
         raise RuntimeError('original diagnostic input changed')
     baseline_sources = source_hashes(args.probe)
@@ -55,7 +59,7 @@ def main():
     manifest = dict(runtime_version=subprocess.check_output([str(args.runtime), '--version'], text=True).strip(),
                     baselines=baselines, probe_sources=baseline_sources, prepared=prepared,
                     orchestration=orchestration,
-                    frames=args.frames, order=['control', 'timed', 'timed', 'control'], host_scan=False,
+                    frames=args.frames, order=['control', 'timed', 'timed', 'control'], host_scan=args.host_scan,
                     environment={key: env.get(key) for key in ('DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR', 'PULSE_SERVER')})
     (args.output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     monitor.subreaper()
@@ -71,7 +75,7 @@ def main():
         print('BEGIN ' + stem, flush=True)
         usage_before = resource.getrusage(resource.RUSAGE_CHILDREN)
         record = monitor.run_child([str(args.runtime), 'phases.fs', str(args.frames)], args.diagnostic,
-                                   env, args.output / (stem + '.log'), False, args.deadline)
+                                   env, args.output / (stem + '.log'), args.host_scan, args.deadline)
         usage_after = resource.getrusage(resource.RUSAGE_CHILDREN)
         record['owned_children_cpu_user_seconds'] = usage_after.ru_utime - usage_before.ru_utime
         record['owned_children_cpu_system_seconds'] = usage_after.ru_stime - usage_before.ru_stime
