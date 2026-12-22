@@ -27,6 +27,31 @@ Forth/native両版でdisk-layout（13条件を含む1試験）、disk-ui34、dis
 
 このLinux・負荷ではnativeのCPU負荷低減を測定できた。Forthで記録した供給切れを削除せず、原因や一般的な発生率をこの2回ずつの比較だけで確定しない。音源生成の短縮率をゲーム全体の高速化率とは扱わない。process CPUはRUSAGE_CHILDRENの差分で、起動・180frame warmup・終了と回収済み子孫を含み得る。WindowsのCPU秒数とは直接比較せず、OS内の相対差として扱う。前回中断した測定は今回の値へ混ぜていない。
 
+## 実出力と正常終了（#3497）
+
+最初の60frame ABBAは受理列が非0なのに録音が全0だった。録音中のpactl情報で、parecの既定fragment384,000byte・latency2秒を確認。終了後0.5秒で録音器を止める手順では末尾側の音声を回収できなかった。Sigmaの最小プローブはSND-DEVICE=-1、straceではpacatの起動を確認した。起動2秒後のstream列挙はForthの準備中だったため、再生経路不在の証拠とはしない。
+
+parecの実helpにある録音streamのlatency20ms/process-time10msを指定すると、実fragmentは3,840byteとなり、短い4runが左右全標本一致した。設定・Sigmaは変更していない。録音側の不具合をSigmaの問題とは扱わない。
+
+本収録labelは`linux-queued-600-20261222-2038`と`linux-stop1-600-20261222-2038`。各600frame ABBAを性能測定後に直列実行した。
+
+| 方式 | run | 版 | 受理標本 | 測定gap / underrun | 左右全標本一致 |
+|---|---:|---|---:|---|---|
+| queued | 1 | Forth | 513229 | 6 / 6 | 失敗 |
+| queued | 2 | native | 483946 | 0 / 0 | 成功 |
+| queued | 3 | native | 483850 | 0 / 0 | 成功 |
+| queued | 4 | Forth | 498433 | 3 / 3 | 失敗 |
+| stop1 | 1 | Forth | 508237 | 5 / 5 | 失敗 |
+| stop1 | 2 | native | 483622 | 0 / 0 | 成功 |
+| stop1 | 3 | native | 483950 | 0 / 0 | 成功 |
+| stop1 | 4 | Forth | 483876 | 0 / 0 | 成功 |
+
+全8runが正常終了、固定入力hash・sink状態不変、lost=0、排出後queued=0。native全4runとstop1 Forth最終runは不一致・末尾欠落0、左右offset一致、受理区間前後の非0標本も0。nativeの受理列後を各26,426〜27,186frameまで収録した。queuedの排出後underrunは測定値から各1増加、stop1は増加なし。
+
+Forthの失敗3回は最初の不一致frame73539/356158/219655で、その直後の128標本anchorが381/2/185frame後ろに見つかる。初回underrunのtrace位置はそれぞれ68739/351358/214855で、4800標本の補充後の位置と対応する。供給切れとの対応を確認したが、CPU・表示・backend待機のどれが原因かはこの記録だけで確定しない。Forth全回を合格へ置換せず、[FM7emu Issue #1](https://github.com/fukuyori/FM7emu/issues/1)へ再現条件と結果を投稿・再取得本文一致確認。原因の切り分けは#3548へ分離した。Sigma Issue12へ新しい修正依頼は出していない。
+
+Linuxの比較・検証工程は結果と失敗を記録して完了する。nativeの検査成功、Forth側の新課題、既知8互換差を区別して採用案へ渡す。WindowsのSigmaは起動していない。終了後Sigma/parec/pacatの残存processなしを確認した。生PCM・ROM・straceは私有領域に保持しGitへ含めない。
+
 ## 再インストール後に時刻差を解消（#3505）
 
 2026-12-22 17:59、レモンの再インストール後にPATHの実行体を確認。`/usr/bin/sigma` → `/usr/lib/sigma/sigma`、版表示0.15.7、SHA256 `d3787a42d6ffe0d65336e9f7ebb37bb5b760724cf8f21e3096f94ac1f8d98640`。同じ最小APIの期限はYM2203が293688、YM2608が587376で、両方active=true。Windows受け入れ版の時刻と一致した。

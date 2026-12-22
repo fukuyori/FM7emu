@@ -142,7 +142,7 @@ def main():
                 if fixed_inputs() != manifest['inputs']:
                     raise RuntimeError('fixed campaign inputs changed before run')
                 with (target / 'capture.raw').open('wb') as raw, (target / 'parec.err').open('wb') as err, (target / 'child.log').open('wb') as log:
-                    recorder = subprocess.Popen([parec, '--raw', '--format=s16le', '--rate=48000', '--channels=2', '--channel-map=front-left,front-right', '--device=' + monitor], stdout=raw, stderr=err, start_new_session=True)
+                    recorder = subprocess.Popen([parec, '--raw', '--format=s16le', '--rate=48000', '--channels=2', '--channel-map=front-left,front-right', '--latency-msec=20', '--process-time-msec=10', '--device=' + monitor], stdout=raw, stderr=err, start_new_session=True)
                     time.sleep(0.25)
                     if recorder.poll() is not None:
                         raise RuntimeError('parec exited before child launch')
