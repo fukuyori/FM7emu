@@ -29,20 +29,30 @@ FM7emuを読み込まない[最小APIプローブ](../prototypes/native-audio/ru
 | Linux（上記SHA256） | 293760 | 587520 |
 | Windows受け入れ版（D889） | 293688 | 587376 |
 
-単位はチップクロック。WindowsのSHA256は `d8891ac47abe53fe2f3f652978db5483a15273ed1ff54f14a4c8843c291b7ad4`。Linuxの導入物がMED/tick0変更を含むかは、レモンが導入元・ビルド由来を照合する。今回の差だけでSigma現在mainの不具合とは断定しない。
+単位はチップクロック。WindowsのSHA256は `d8891ac47abe53fe2f3f652978db5483a15273ed1ff54f14a4c8843c291b7ad4`。今回の差だけでSigma現在mainの不具合とは断定しない。導入済みLinux実行体での時刻契約差としてSigma側へ調査を依頼した。
 
 [Issue #12へ最小再現と結果を報告](https://github.com/fukuyori/ForthSigma/issues/12#issuecomment-7942295055)し、再取得して本文一致を確認した。Sigmaの変更・ビルド・インストールは行っていない。
 
-## 再開手順
+## 全回帰・保存起動と検証コードの修正
 
-環境の固定は#3494、機能検査は#3495、長時間性能は#3496、受理PCMと実出力・末尾照合は#3497へ分割した。時刻契約が揃わない状態では、長時間性能・実出力の結果を受け入れ版の証拠にできないため、両測定はまだ開始していない。全回帰・保存起動の残りも、対応する実行体で#3495から続ける。
+同じ実行体で全52ファイルを両版に実行。最初はForth49/52、native42/52だった。保存辞書と保存playerはbuild・単独起動ともexit0。辞書では別所有者とのhandle衝突を避けて48000標本の生成・混合・二重closeが成功。保存playerは私有実ROMでheadless180frame実行し、cleanup後のhandle解放も成功した。
 
-レモンから対応版は「入っている」との連絡を受領。再インストールの依頼には進まず、#3498で導入物の照合を続ける。
+追加失敗のうち、`prototypes/proc-binary-parent.fs`の子起動先がWindows絶対パスに固定されていたため、`sigma`をPATHで探索するよう修正。`tools/proc-stdio-check.fs`も同じ修正をした。さらに`tests/proc-binary.fs`はWindowsの終了状態だけを期待していた。Sigmaの公開契約どおり、Windowsはstate2/code143・137、Linux/macOSはstate3/signal15・9を検査する形に修正した。終了状態の検査を削除したものではない。
+
+修正後に該当試験を再実行し、Windowsでproc-binary132項目、proc-audio1834項目とstdio確認が成功。Linuxは両版のproc-binary132項目、Forthのproc-audio1834項目とraw stdio確認が成功した。全52本を再度繰り返した値とは分け、最初の全回帰へ該当結果を反映した集計はForth51/52、native43/52。
+
+残るForth側の1件は`disk-layout.fs`。native側はそれに既知の8件を加えた9件。TCL-ERROR$を取得すると、両版とも短画面の`rooty + height <= screenHeight`検査で失敗する。音源候補に固有の失敗ではない。製品の配置かWMとの同期かを切り分ける独立タスク#3504を登録した。既知の8件と時刻検査の期待値は変更していない。
+
+## 続行方針
+
+環境の固定は#3494、機能検査は#3495、長時間性能は#3496、受理PCMと実出力・末尾照合は#3497へ分割した。時刻差は採用前条件として残し、導入済み実行体に対する診断比較を進める。性能・実出力の成功をMED時刻の承認へ読み替えない。
+
+レモンから対応版は「入っている」との連絡を受領。再インストールを前提にしない。.deb提示の依頼は取り下げた。#3498の通常・ログイン・対話シェルの実体照合は完了し、[Issue #12へ追記](https://github.com/fukuyori/ForthSigma/issues/12#issuecomment-7943426008)して再取得本文一致を確認した。実行体の時刻差の調査をSigma側へ依頼し、こちらの独立した検査を続ける。
 
 17:15以降に再取得した結果、通常・ログイン・対話シェルのすべてで `/usr/bin/sigma` → `/usr/lib/sigma/sigma` を使用し、上記SHA256と最小プローブの時刻差も変わらない。dpkg記録は本日13:02:45に0.15.7を導入済み。実体は静的リンクELFで、別の動的ymfmライブラリを参照する実行体ではない。実体の更新時刻は09:12:20。
 
-許可済み参照checkout `D:\home\source\zig\forthz` の時刻変更は、tick0が `17f0f2f`（11:28:25）、MEDが `981d06a`（12:36:55）。現在のsourceと試験はWindowsの期限293688/587376を定義している。ただしファイル更新時刻だけでは、導入済みELFの元commitやビルド条件を確定できない。次はレモンからインストールに使った `.deb` の場所を受け取り、ロクがその中の実行体と導入済み実体のhash・内容を照合する。Sigmaをbuild/installする作業は含めない。
+許可済み参照checkout `D:\home\source\zig\forthz` の時刻変更は、tick0が `17f0f2f`（11:28:25）、MEDが `981d06a`（12:36:55）。現在のsourceと試験はWindowsの期限293688/587376を定義している。ただしファイル更新時刻だけでは、導入済みELFの元commitやビルド条件を確定できない。Sigmaをbuild/installする作業は含めない。
 
-対応する実行体の時刻契約が確認できた後、同じ候補の機能検査→全回帰・保存起動→性能ABBA→実出力の順に続行する。各工程の終了予定は再開時に更新する。
+240frame ABBAの予備測定は全4回gap/underrun/lost=0、emitted191658。これから同じ固定入力で18000frame ABBAと実出力を順に測定する。実行体が変わった場合はhashと最小時刻検査から再取得する。
 
 私有証拠はWindowsの `build/native-audio-linux-20261222/` とLinux専用コピー。API/session記録、機能検査JSON、時刻失敗ログ、bus列、最小プローブを保存した。生ログ・ROMは公開しない。

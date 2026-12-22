@@ -29,7 +29,7 @@ VARIABLE PS-RAW-CASES VARIABLE PS-TEXT-CASES
  kind target ! file target CELL+ ! mask target 2 CELLS + ! ;
 : PS-START { child length -- }
  PROC-NEW THROW PS-PROC !
- S" C:/Program Files/FORTH Sigma/sigma.exe" PS-PROC @ PROC-ARG THROW
+ S" sigma" PS-PROC @ PROC-ARG THROW
  child length PS-PROC @ PROC-ARG THROW S" ." PS-PROC @ PROC-CWD THROW
  PS-PROC @ PROC-START THROW
  PS-PROC @ PROC-STDIN THROW PS-IN ! PS-PROC @ PROC-STDOUT THROW PS-OUT !
