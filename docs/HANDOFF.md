@@ -1,5 +1,11 @@
 # 引継ぎ（2026-12-22）
 
+## 現行：Linuxを使わずMac工程へ着手、機能・保存起動を検査
+
+[Mac結果](NATIVE_AUDIO_MACOS_RESULTS.md)を参照。MacのPATH実行体0.15.7（b9d28884）でForth4/4・native13/13、API144035、MED10388、時刻3012、SAVESYS辞書/player起動が成功。全回帰で見つかった共通の短画面配置失敗を#3523で修正し、Windows/Macのlayoutと関連UI試験が成功。layout再検査反映の集計は52/52対44/52、既知8差は保持する。
+
+Linux機は使っていない。Macの240frame ABBA予備は全counter0。続いて#3516で長時間性能を測定し、#3517の実出力は権限と診断準備を進める。Linuxの中断状態は維持する。
+
 ## 現行：Issue12の契約確定質問へ返信
 
 レモンの指示で[同tick順序とS16LE混合比へ回答](https://github.com/fukuyori/ForthSigma/issues/12#issuecomment-7944872525)。FM7emuとして両方「確定してよい」と回答した。PARTS32を使った独自混合であることと、照合済み範囲・実機検証・標準採用の区別を明記。投稿後に本文一致を確認。測定の中断状態は変更していない。

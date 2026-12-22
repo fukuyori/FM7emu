@@ -111,6 +111,7 @@ proc ::fm7ui::fit_minimum {} {
     wm geometry $window [format %dx%d \
         [expr {max([winfo reqwidth $window], [winfo width $window])}] \
         [expr {min($limit, max($height, [winfo height $window]))}]]
+    if {[winfo ismapped $window]} {place_visible}
 }
 
 proc ::fm7ui::body_width {width} {
@@ -120,23 +121,37 @@ proc ::fm7ui::body_width {width} {
 
 proc ::fm7ui::place_visible {} {
     variable window
+    # Aqua can change decoration measurements on the first placement after map.
+    # Re-measure once after that geometry is applied, without dispatching input.
+    for {set pass 0} {$pass < 2} {incr pass} {
+        update idletasks
+        set x [winfo x $window]
+        set y [winfo y $window]
+        # Keep negative coordinates used by secondary desktops intact.
+        if {$x < 0 || $y < 0} {return}
+        set border [expr {max(0, [winfo rootx $window] - $x)}]
+        set title [expr {max(0, [winfo rooty $window] - $y)}]
+        set right [expr {$x + [winfo width $window] + 2 * $border}]
+        set bottom [expr {$y + [winfo height $window] + $title + $border}]
+        set edge [winfo pixels $window 4p]
+        if {$right > [winfo screenwidth $window] - $edge} {
+            set x [expr {max(0, $x + [winfo screenwidth $window] - $edge - $right)}]
+        }
+        if {$bottom > [winfo screenheight $window] - $edge} {
+            set y [expr {max(0, $y + [winfo screenheight $window] - $edge - $bottom)}]
+        }
+        wm geometry $window +$x+$y
+    }
     update idletasks
-    set x [winfo x $window]
-    set y [winfo y $window]
-    # Keep negative coordinates used by secondary desktops intact.
-    if {$x < 0 || $y < 0} {return}
-    set border [expr {max(0, [winfo rootx $window] - $x)}]
-    set title [expr {max(0, [winfo rooty $window] - $y)}]
-    set right [expr {$x + [winfo width $window] + 2 * $border}]
-    set bottom [expr {$y + [winfo height $window] + $title + $border}]
-    set edge [winfo pixels $window 4p]
-    if {$right > [winfo screenwidth $window] - $edge} {
-        set x [expr {max(0, $x + [winfo screenwidth $window] - $edge - $right)}]
+    # The window manager may clamp the requested top position below a menu bar.
+    # Fit the client area to the space that is actually available there.
+    set available [expr {max(1, [winfo screenheight $window] - $edge - \
+        [winfo rooty $window] - $border)}]
+    if {[winfo height $window] > $available} {
+        wm minsize $window [winfo reqwidth $window] $available
+        wm geometry $window [format %dx%d [winfo width $window] $available]
+        update idletasks
     }
-    if {$bottom > [winfo screenheight $window] - $edge} {
-        set y [expr {max(0, $y + [winfo screenheight $window] - $edge - $bottom)}]
-    }
-    wm geometry $window +$x+$y
 }
 
 proc ::fm7ui::body_region {} {
