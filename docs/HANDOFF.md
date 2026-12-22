@@ -1,10 +1,10 @@
 # 引継ぎ（2026-12-22）
 
-## 現行：Macローカル収録を取得、PCM差の原因を調査
+## 現行：Mac短い収録でPCM完全一致、本収録へ
 
-[収録手順と結果](MACOS_LOOPBACK_AUDIO.md)を参照。SSH起動ではOSの音声録音拒否により全0値だったが、利用者のローカルTerminal実行で19:19のprobeを取得した。4runとも非0音声・設定不変・counter0、traceと時刻の検査は正常。ただし左右PCMの完全一致anchorがなく、#3535でstream形式とクロックを確認する。600frame本収録は短い検査の合格後に行う。
+[収録手順と結果](MACOS_LOOPBACK_AUDIO.md)を参照。出力streamとclockを明示した19:40のローカルprobeは4runとも左右各52,715標本が完全一致し、末尾欠落0。counter・形式/装置変更通知・回収エラー0、設定不変、PID/ASBD/clock/trace/時刻も合格した。次はMacローカルで`./tools/run-macos-audio-capture.command full`を実行し、queued/stop1各600frame ABBAを取得して解析する。SSHはOSが収録を拒否するため使用しない。
 
-診断のJSON保存不具合は修正し、Swift metadata self-test成功。runnerの全Sigma起動拒否は同じ作業フォルダーの収録ロックに変更し、重複拒否と解放をMacで検査した。比較診断用にdevice streamと出力clockを明示するhelperを共有先へ配置し、Macの型チェック・コンパイル・self-test・helpが成功した。次はローカルで同じ`probe`コマンドを実行して新構成を比較する。既定出力・音量・マイク・TCC設定を変更していない。Macの性能比較と機能検査は完了しており、Linux機は使用していない。
+旧19:19のmixdown/tap-only構成はPCM完全一致に失敗した記録を残す。tap指定とclock構成を同時に変えたため、原因を一方だけに断定しない。Sigma、既定出力・音量・マイク・TCC設定を変更していない。Macの性能比較と機能検査は完了しており、Linux機は使用していない。
 
 ## 現行：Mac長時間ABBAを完了、収録診断の準備
 

@@ -132,3 +132,11 @@ tap形式、出力とaggregate入力のvirtual/physical形式、nominal rate、s
 Macで全文の型チェック、収録APIを呼ばないmetadata保存・合成outputゼロ化のself-test、実helpが成功した。主担当が同じ共有先でコンパイルし、旧helperを残して新helperを配置した。ソースSHA256は`bcc70b16a020a9bef990b600e5561ba3ae41e5c7e391261d04bdbf1c7d52962c`、実行ファイルは`ffd165d6acfb125cb5f7884445c941b75833fc72d0bf89a2586d1ad211d87820`。
 
 これは原因を切り分けるための比較構成であり、PCM差を解消したという結論ではない。新構成での実収録とlistenerの登録・解除は、次のローカルprobeで検査する。設定不変・資源回収・時刻・左右PCMを照合してから結果を判断する。同じ`probe`コマンドを使い、旧収録データは残す。
+
+### 出力clock明示版probeの結果（2026-12-22 19:40）
+
+利用者がローカルで再収録した`macos-local-probe-20261222-194048-8963`を取得し、解析器で合格した。Forth/native/native/Forthの4runすべて、左右各52,715標本が受理PCMと完全一致。不一致・末尾欠落は0、左右の開始offsetも各run内で一致した。先頭offsetは順に5201、5201、5233、4689 frameであり、固定値を仮定していない。許容誤差・正規化・resamplingは使っていない。
+
+48kHz stereo float32、tapとaggregate入力のASBD一致、主clock UID一致、sampleTime連続性とhostTime順序、PID、入力hash不変、trace、終了排出まで検査した。各runのgap・underrun・lost、format/device変更通知、回収エラーはすべて0。既定入出力、音量/muteも前後で一致した。
+
+旧構成は完全一致に失敗し、新比較構成は成功した。ただしtap指定とclock構成を同時に変えたため、どちらが差を生んだか単独では確定していない。Sigmaの変更は行っていない。この結果で短い収録経路を合格とし、次はローカルで`./tools/run-macos-audio-capture.command full`を実行してqueued/stop1各600frame ABBAを取得・解析する。これはデジタルtapの検査であり、スピーカーの音響出力の評価ではない。
