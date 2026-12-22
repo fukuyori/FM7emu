@@ -1,5 +1,13 @@
 # 引継ぎ（2026-12-22）
 
+## 現行：Forth既定・native選択式を製品へ反映
+
+レモンの承認で#3550を実装。`sigma play.fs --fm-engine native`で選び、無指定はForth。両方式を1つのSAVESYSに含め、保存起動時はhost handleを引き継がず、正常終了のbounded drainと失敗時のnative解放を行う。[使い方](NATIVE_AUDIO_SELECTION.md)、[3OSの製品検査結果](NATIVE_AUDIO_PRODUCT_RESULTS.md)を参照。
+
+各OSの更新済み0.15.7を固定して起動・保存起動・回帰を確認。Windowsは全53本と追加1本、Linux/Macは初回53本＋私有ディスク補充後の該当1本が成功。製品entryのWindows録音はForth/native・source/SAVESYSの4回すべて左右全標本一致、末尾欠落・gap/underrun/lost0。短い性能確認を過去の長時間改善率へ流用しない。
+
+署名対応のrelease/Innoスクリプトを用意し、版情報・辞書保持・実help・unsigned作成・誤指定拒否を検査した。製品版番号は利用者が`-Version`で指定する。テスト用`0.0.0`を正式版番号にせず、タグ/公開リリースは作成していない。Linux Forth供給切れのIssue1/#3548と既知8互換差を解決扱いにしない。
+
 ## 現行：Linux比較を完了、全OSの採用方針を確認
 
 [採用案](NATIVE_AUDIO_ADOPTION_PROPOSAL.md)を作成。LinuxはCPU43.92%減・末尾生成75.89%短縮、native本収録4回が全標本一致。Forthは供給切れと音声不一致を4回中3回で記録し、[Issue1](https://github.com/fukuyori/FM7emu/issues/1)/#3548へ分離した。Linux全体を合格と読み替えない。設定画面の修正はLinuxでも成功した。

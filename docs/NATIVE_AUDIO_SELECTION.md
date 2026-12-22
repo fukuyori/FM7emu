@@ -21,4 +21,4 @@ SAVESYSの製品入口は`src/product-entry.fs`。これは新しい起動時の
 
 Windowsの既定Forthで全53ファイルが成功した後、API語欠落を模擬した追加1ファイルも9項目成功した。選択・reset・register・Timer境界・不正選択・二重close・別所有者保護は44項目、出力開始/正常排出のmock検査は34項目が成功。実際に異なるYMFM無効実行体を導入した検査ではなく、実srcを読む際に1つのAPI語欠落を模擬して条件分岐を検査した。
 
-実ROMを用いる製品CLIのForth/native各180frameはReady・正常終了が成功。引数欠落/不正値の拒否、起動途中の媒体エラー、排出時の不正handleエラーでもnative handleとPCM handleが解放され、再実行も成功した。私有証拠は`build/native-product-integration-20261222/`へ保持する。追加のOS・単体実行体・実出力検査は#3554〜#3556で記録する。
+実ROMを用いる製品CLIのForth/native各180frameはReady・正常終了が成功。引数欠落/不正値の拒否、起動途中の媒体エラー、排出時の不正handleエラーでもnative handleとPCM handleが解放され、再実行も成功した。[3OS・保存実行体・実出力・配布scriptの結果](NATIVE_AUDIO_PRODUCT_RESULTS.md)へ記録した。私有証拠は`build/native-product-integration-20261222/`へ保持する。

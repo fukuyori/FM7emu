@@ -1,5 +1,7 @@
 # native音源の採用案（#3458、2026-12-22）
 
+レモンの「推奨で」によりForth既定・native選択式を採用し、製品へ反映した。[使い方](NATIVE_AUDIO_SELECTION.md)と[製品統合検査](NATIVE_AUDIO_PRODUCT_RESULTS.md)を参照。以下は方式決定時の比較と判断を保持した資料である。
+
 FM7emuで検査した範囲ではSigmaの追加音源APIを受け入れる。Sigmaへ追加修正を要求する根拠は、今回の検査では得られなかった。FM7emuへの反映は、**既存Forthを既定に残し、nativeを選択できる方式**を推奨する。製品の標準音源は現在もForthである。
 
 ## OSごとの結果
