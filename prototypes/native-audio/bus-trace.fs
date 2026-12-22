@@ -1,0 +1,28 @@
+\ Observable board trace, shared by the Forth and native comparison trees. MIT.
+INCLUDE src/fm7.fs
+ALSO FM7 DEFINITIONS
+: BT-W ( value reg -- )
+ $FD16 FM-CARD-WRITE 3 $FD15 FM-CARD-WRITE
+ $FD16 FM-CARD-WRITE 2 $FD15 FM-CARD-WRITE ;
+: BT-ROW ( cpu-tick -- )
+ DUP CYCLES ! DUP SYNTH-TO DUP FM-CARD-TO . FM-CARD-CLOCK @ .
+ 4 $FD15 FM-CARD-WRITE $FD16 FM-CARD-READ .
+ FM-CARD-IRQ? . FM-CARD-NEXT . CR ;
+: BT-CASE { scale mode -- }
+ FM7-POWER
+ scale $FD16 FM-CARD-WRITE 3 $FD15 FM-CARD-WRITE
+ 255 $24 BT-W 3 $25 BT-W 255 $26 BT-W mode $27 BT-W
+ ." CASE " scale . mode . CR
+ 0 BT-ROW
+ 256 0 DO I 1+ 11 * BT-ROW LOOP
+ $30 $27 BT-W CYCLES @ BT-ROW ;
+: BT-ALL ( -- )
+ 3 0 DO
+  4 0 DO
+   J CASE 0 OF $2D ENDOF 1 OF $2E ENDOF $2F SWAP ENDCASE
+   I CASE 0 OF 5 ENDOF 1 OF 10 ENDOF 2 OF 15 ENDOF $85 SWAP ENDCASE BT-CASE
+  LOOP
+ LOOP ;
+: BT-RUN ( -- ) BT-ALL DEPTH 0<> ABORT" trace stack imbalance" ;
+BT-RUN
+BYE

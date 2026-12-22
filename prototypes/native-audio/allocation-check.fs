@@ -1,0 +1,27 @@
+\ Slot exhaustion must not steal or destroy another caller's native chip. MIT.
+INCLUDE tests/check.fs
+ALSO AUDIO ALSO FM7 DEFINITIONS
+CREATE NA-HANDLES 256 CELLS ALLOT VARIABLE NA-COUNT
+: NA-FILL { | handle code -- }
+ 0 NA-COUNT !
+ 256 0 DO
+  SND-CHIP-YM2203 FM-CARD-HZ 48000 1 SND-CHIP-PARTS32 SND-CHIP-CREATE
+  TO code TO handle
+  code IF
+   T{ code handle -> -528 0 }T UNLOOP EXIT
+  THEN handle NA-HANDLES I CELLS + ! 1 NA-COUNT +!
+ LOOP TRUE ABORT" slot limit not reached within test bound" ;
+: NA-RESET ( -- ) FM-CARD-RESET ;
+: NA-VERIFY-FOREIGN ( -- )
+ NA-COUNT @ 0 ?DO T{ NA-HANDLES I CELLS + @ SND-CHIP-TIME THROW -> 0 }T LOOP ;
+: NA-RELEASE ( -- )
+ NA-COUNT @ 0 ?DO NA-HANDLES I CELLS + @ SND-CHIP-DESTROY THROW LOOP ;
+FM-CARD-CLOSE NA-FILL
+T{ ' NA-RESET CATCH NC-HANDLE @ -> -528 0 }T
+NA-VERIFY-FOREIGN NA-RELEASE
+FM-CARD-RESET
+T{ NC-HANDLE @ 0> -> TRUE }T
+FM-CARD-CLOSE FM-CARD-CLOSE
+." foreign-slots=" NA-COUNT @ . CR
+T{ DEPTH -> 0 }T
+CHECK-DONE

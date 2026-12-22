@@ -1,6 +1,100 @@
-# 引継ぎ（2026-12-21）
+# 引継ぎ（2026-12-22）
 
-## 現在の再開用引き継ぎ
+## 現行：Windows独立レビュー完了、採用前条件を整理
+
+[独立レビュー結果](NATIVE_AUDIO_INDEPENDENT_REVIEW.md)を参照。別担当が候補sourceと保存証拠を点検し、7検査を再実行して全成功。新たな確定不具合は見つからなかった。全回帰52/52対44/52と生bus差791行は保持する。Windows比較工程の完了は、標準採用や全OSの承認とは区別する。
+
+[次工程と判断事項](NATIVE_AUDIO_FOLLOWUP_PLAN.md)に#3455/#3456/#3039/#3458の担当・実行時期・方法を整理した。現在の作業範囲はWindows。Linux/macOSは各独立タスクを選んだ時点で環境を準備する。標準src/CLIとSigma本体は変更していない。
+
+レモンの今回の指示でタスクごとのcommit/pushが許可された。公開対象の検証後にcommit/pushし、実際のcommit hashとremote一致をtque #3457/#3448へ記録する。以下のcommit/pushなし、レビュー待ちという記述は当時の履歴。
+
+## 最新：Windows長時間比較を完了、独立レビュー資料を準備
+
+[NATIVE_AUDIO_WINDOWS_RESULTS.md](NATIVE_AUDIO_WINDOWS_RESULTS.md)を参照。現行D889版で18000frame ABBAを実施し、全4回gap/underrun/lost=0。末尾音源生成平均65.40%減、Sigma process CPU平均32.37%減。固定入力hash・原本326ファイルを照合。測定前後の別Sigmaプロセスは0件。
+
+同版で4秒WAVを再生成し各192000標本・clip0。FM単音列90000標本は全一致、SSG/混合に差が残る。混合RMS Forth7082.723269/native7078.748515。音楽診断は最終CPU33274000でsink798575・保留1、対象時刻を1CPUcycle進めるとsink798576・保留0。元の失敗assertは保持し、製品を未来時刻へ進める修正はしていない。
+
+3450〜3454は私有実装・比較・検査実施として完了に更新。native全回帰44/52の失敗8ファイルは残し、全互換性・標準採用の承認とはしない。[独立レビュー依頼資料](NATIVE_AUDIO_REVIEW_PACKET.md)を準備し、3457は未実施・着手可能。Windows親3448はこのレビューを残す。Linux3455/macOS3456は独立todoで各実行時に環境準備。commit/push、Sigma本体/標準src変更なし。以下は以前の工程の履歴。
+
+## 最新：Windows正常終了時の末尾排出を検証・受入れ
+
+[NATIVE_AUDIO_SHUTDOWN.md](NATIVE_AUDIO_SHUTDOWN.md)を優先する。PATHの0.15.7、SHA256 d8891ac47abe53fe2f3f652978db5483a15273ed1ff54f14a4c8843c291b7ad4で、追加の100ms待機を外して600frame ABBAをqueued/stop1各4回収録。計8回とも最後の受理標本まで左右全一致、追加0値/packet欠落/比較区間errorなし。Windowsの正常終了時排出修正を受入れ、Issueへ報告し本文一致を確認した。
+
+測定区間終了時のcounterは全0。排出後はqueued方式でunderrun1、stop1で0と異なるため別記録。close直前から子process終了観測までは約126〜172msで、window cleanup等を含む。未排出CLOSE/STOP0/異常終了/PLAY/物理スピーカー/他OSの保証へは広げない。全回帰はForth52/52・native44/52、旧8ファイルの失敗を保持。API/MED時刻/bus基準・SAVESYSと実ROMReadyも成功。標準切替は別判断。
+
+Sigma本体と標準srcの変更、commit/pushなし。Linux/macOSは独立タスクの着手時に環境準備し、今回接続・確認はしていない。以下は以前の実行体の履歴。
+
+## 最新：導入済みMED・Windows出力修正版を再収録、受入れ
+
+[NATIVE_AUDIO_MED.md](NATIVE_AUDIO_MED.md)が現行記録。PATHの0.15.7、SHA256 e0bf80dd3042890724bccf972483def9750f231f0d03a97939fd226704f0bab1で600frame ABBA収録は4回とも受理PCMと左右全標本一致、追加0値・packet欠落・gap/underrun/lost全0。100ms先入れとqueue閾値を維持したまま修正を受け入れ、Issueへ回答済み。
+
+MEDの両モデル計10374条件、分割・容量不足・例外復旧、SAVESYS/実ROMReadyが成功。bus traceは生の791行差を保持し、Forth/nativeそれぞれの宣言時刻基準に全3096行一致。比較runnerは成功。全回帰はForth52/52/native44/52で旧8ファイルを残す。fm-cardの失敗箇所は先頭周期に変化し、定常SSG周期は追加検査で384Hzと一致。標準音源切替と全互換性は別判断。
+
+MED版600frameの録音なし再比較は末尾音源生成65.11%減・全process CPU33.14%減。短時間の値で、旧MINの18000frameとの優劣やMED増加率は判断しない。40msの装置先渡し増は受入れたが、A/V同時測定・聴感は未実施。現在はWindowsのみ、他OSは各独立タスク着手時に環境準備。Sigma本体と標準srcの変更、コミット/プッシュなし。
+
+> 現行のMED・Windows出力修正版の結果は[NATIVE_AUDIO_MED.md](NATIVE_AUDIO_MED.md)を参照。以下の旧実行体の結果・未導入という記述は当時の履歴として保持する。
+
+## 最新：tick 0改修を受入、MED提案も受入
+
+[新仕様のWindows再検証・判断](NATIVE_AUDIO_PHASE0.md)を優先。導入済みtick0/MIN版で期限・分割・保存起動を再検証し、18,000frame ABBAは全4回counter0。音源末尾生成65.51%減・全process CPU30.87%減。全回帰はForth52/52、native44/52。従来Forth側とのTimer B/IRQ差と既存8件は残す。別収録ではnativeにも追加0値25msを記録し、Sigma側が出力経路調査を受理した。
+
+新しいMED試作結果を受け、MIN維持からMED受入へ判断更新しIssueへ回答済み。mainはまだMINで、MED版は未実装・未検証。導入時に期待値・本体・実出力・性能を再検証する。以下のMIN版の結果をMED版の合格へ代用しない。標準採用は別判断。
+
+> tick 0仕様へ変更後の再検証は[Windows再検証記録](NATIVE_AUDIO_PHASE0.md)を参照。以下の旧測定は当時の実行体に対する結果として保持する。
+
+## 現行：OSごとの確認タスクを分離
+
+共通親#2956の下で、Windows #3448、Linux #3455、macOS #3456を分離した。Linux/macOSは通常の未着手タスク（todo、依存なし）で、各タスクを実行するときに環境を準備する。現在はWindowsのみ確認する。全OSの採用案#3458も#2956直下へ移し、各OS結果とレビューへの依存を維持した。
+
+## 最新：WindowsのWASAPI収録と受理PCM照合を実施
+
+[loopback収録記録](WINDOWS_LOOPBACK_AUDIO.md)を参照。
+Computer Use収録がモデル制約で開始できなかった後、レモンの指示でNAudio 2.2.1を使う診断を実装。
+既定出力CABLE Inputを収録し、queue補正後にSigmaが受理したPCM・packet位置/QPC/flagと照合した。
+120frame ABBAは全4回左右全一致。600frameではnative2回が左右全標本一致、Forth2回は開始部に差。
+Forth1に受理列にはない0値5ms blockが9個（45ms）、Forth4に1個（5ms）。録音packetの欠落と比較区間の時刻errorは0。
+Forth4のgap/underrun/lostは全0でも差を記録した。Forth1のlost797も保持する。原因層は未特定。
+新しい収録の追加負荷を以前の性能比較へ混ぜず、旧18,000frameの供給切れ/lostを取り消さない。
+物理スピーカーの音・実聴取、他OS、別担当レビュー、標準採用は未完了。製品srcとSigma本体の変更なし。
+raw WAV/PCM・ROM・ログは私有build/loopback-capture以下に保持し、公開しない。
+
+## 最新追検証：私有native mixerの例外復旧を修正、他OSの実行体を確認
+
+[接続・比較記録の追検証](NATIVE_AUDIO_COMPARISON.md)を優先する。
+拒否された満杯ブロックの送信前に次の標本を消費する不具合と、無効handle検出前に合成状態が進む不具合を再現・修正。
+出力先例外の復旧6、入口/callback guard8、時刻境界3,004条件/3,012、ring再開5、生成枯渇20が成功。
+分周変更を加えた分割PCM、SAVESYSのhandle衝突保護と実ROMReadyも確認した。
+既存全回帰は再度Forth52/52、native44/52。旧8件は削除や合格への置換をしていない。
+Forth内部用6件の適用範囲とnative用検査を整理し、保持標本/任意frame末尾件数の互換差2点は採用判断へ残す。
+
+修正後の600frame ABBAは全4回gap/underrun/lost全0。長時間改善の完了へ代用しない。
+下記18,000frameの性能値は修正前の版であり、同hashのnative sourceを私有証拠へ復元保存した。
+Computer Use経路の収録は開始できなかったが、後続のNAudio方式で収録・数値確認した結果は冒頭を参照。実聴取は未実施。
+Linux/macOSへSSHで接続・probe実行したが、PATH上は両方Sigma0.15.6で必要4語すべて未定義。
+これは過去preflightの記録。Linux #3455とmacOS #3456は独立した未着手タスクとし、各タスク実行時に環境を準備する。現在はWindowsの確認を進め、他OSの準備・確認は先行しない。既存checkout・Sigma本体は変更していない。
+別担当の独立レビューと標準採用は未完了、コミット/プッシュなし。
+
+## 最新：Sigma 0.15.7の有効化後にWindowsの私有native接続を実装・比較
+
+[native音源の接続・比較結果](NATIVE_AUDIO_COMPARISON.md)を参照。
+PATH上のSigma 0.15.7でYM2203/INPUT/PARTS32/DEADLINEを受け入れ、私有adapterと混合を実装。
+標準srcと製品CLIは未変更。従来版52試験成功、native私有版44/52成功。
+8件の差（内部context/codec、保持標本、丸めによる本体標本1件の保留）は記録して評価を継続する。
+CPU/IRQ22、ジョイスティック131、bus trace3,096行一致、分割PCM/本体PSG・BEEP一致、
+装置close/open・例外cleanup、SAVESYS後の実ROMReady起動を確認。
+
+Windows ABBA各18,000frameではframe末尾GEN平均65.44%減、全process CPU平均30.13%減。
+nativeの1回目にgap/underrun各2、2回目0。Forthの2回目にlost11,166標本。
+原因未特定として保持し、音声供給切れ調査#3070/#3291を完了にしない。
+生成WAVと混合波形に差があり、実出力捕捉・実聴取、他OS、独立レビュー、採用判断は未完了。
+現行の#3449はWindows版の受け入れのみを担当し、他OSの実行体/include固定は#3455/#3456で着手時に行う。
+
+追検証でSSH接続・probe転送を行った結果と実行体の残件は冒頭を参照。
+他OSの準備方法は各OSタスクの着手時に確認する。
+今回の指示ではコミット・プッシュを行わない。以下の旧引継ぎにある許可済みcommit/push記述より、
+今回提示されたAGENTS.mdの「依頼の中で明示的に指示された場合のみ」を優先する。
+
+## 導入前の再開用引き継ぎ（履歴）
 
 [新版Sigma受け入れ後のFM7音源開発](HANDOFF_NATIVE_AUDIO_2026-12-21.md)を参照。
 
