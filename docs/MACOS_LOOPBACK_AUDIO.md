@@ -140,3 +140,11 @@ Macで全文の型チェック、収録APIを呼ばないmetadata保存・合成
 48kHz stereo float32、tapとaggregate入力のASBD一致、主clock UID一致、sampleTime連続性とhostTime順序、PID、入力hash不変、trace、終了排出まで検査した。各runのgap・underrun・lost、format/device変更通知、回収エラーはすべて0。既定入出力、音量/muteも前後で一致した。
 
 旧構成は完全一致に失敗し、新比較構成は成功した。ただしtap指定とclock構成を同時に変えたため、どちらが差を生んだか単独では確定していない。Sigmaの変更は行っていない。この結果で短い収録経路を合格とし、次はローカルで`./tools/run-macos-audio-capture.command full`を実行してqueued/stop1各600frame ABBAを取得・解析する。これはデジタルtapの検査であり、スピーカーの音響出力の評価ではない。
+
+### 600frame本収録の結果（2026-12-22 20:01）
+
+利用者のローカル実行による`macos-local-queued-20261222-200153-9202`と`macos-local-stop1-20261222-200153-9202`を取得した。各方式ともForth/native/native/Forthの4run、合計8runが解析に合格。左右それぞれの全受理標本が完全一致し、不一致・末尾欠落0、左右offset一致。queuedは全run483,946標本、stop1は順に483,946・483,946・483,947・483,946標本で、各run自身の受理列と比較した。
+
+全8runで600frameの測定中gap/underrun/lost=0、排出後queued=0。queued方式は測定後から排出後の照会までにunderrunが各1増え、stop1方式は排出後も0だった。測定中の供給不足と排出後の値を混同しない。queued方式は残量だけをポーリングし、stop1方式は明示的な排出停止を要求する。参照Sigmaソースでも、draining中は空リングのunderrun加算を抑制する構造になっており、この方式差と整合する。受理音声は両方式とも最後まで完全一致している。
+
+入力hash、PID、48kHz stereoのtap/aggregate ASBD、主clock、sampleTime連続性、hostTime順序、trace、終了回収、設定不変がすべて合格。形式/装置変更通知0、cleanupErrorsなし、子とhelperは全回exit0。排出後の固定待機をSigmaに追加せず、受理ファイルは排出前に保存した。診断helperの終了後0.5秒の収録はSigma側の待機とは区別する。#3517/#3526/#3528/#3537のMac収録工程を完了とする。Linux機には接続していない。

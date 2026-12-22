@@ -1,8 +1,8 @@
 # 引継ぎ（2026-12-22）
 
-## 現行：Mac短い収録でPCM完全一致、本収録へ
+## 現行：Mac本収録8回のPCM完全一致を確認
 
-[収録手順と結果](MACOS_LOOPBACK_AUDIO.md)を参照。出力streamとclockを明示した19:40のローカルprobeは4runとも左右各52,715標本が完全一致し、末尾欠落0。counter・形式/装置変更通知・回収エラー0、設定不変、PID/ASBD/clock/trace/時刻も合格した。次はMacローカルで`./tools/run-macos-audio-capture.command full`を実行し、queued/stop1各600frame ABBAを取得して解析する。SSHはOSが収録を拒否するため使用しない。
+[収録手順と結果](MACOS_LOOPBACK_AUDIO.md)を参照。20:01のqueued/stop1各600frame ABBA、計8runが左右全標本完全一致・末尾欠落0。測定中gap/underrun/lost=0、排出後queued=0。queued方式の排出後underrunは各1、stop1方式は0という差を記録した。設定不変、形式/装置通知0、資源回収、PID/ASBD/主clock/trace/時刻も合格。Macの機能・保存起動・長時間性能・デジタル出力工程を完了した。
 
 旧19:19のmixdown/tap-only構成はPCM完全一致に失敗した記録を残す。tap指定とclock構成を同時に変えたため、原因を一方だけに断定しない。Sigma、既定出力・音量・マイク・TCC設定を変更していない。Macの性能比較と機能検査は完了しており、Linux機は使用していない。
 

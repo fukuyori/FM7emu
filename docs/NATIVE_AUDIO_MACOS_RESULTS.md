@@ -69,3 +69,9 @@ JSON保存時の診断ツール不具合を修正し、Swift self-test成功後�
 OSログでSSH起動元のkTCCServiceAudioCapture拒否とprompt不許可を確認した。MacのローカルTerminalから利用者が起動・許可する手順を[収録診断](MACOS_LOOPBACK_AUDIO.md)へ用意。現在のSSH経路では600frameの本収録へ進まない。利用者のローカル実行後、#3526で保存データを解析する。既定出力や音量の変更、マイク収録、TCC設定の書換えは行っていない。
 
 私有証拠はWindowsの`build/native-audio-macos-20261222/`とMac専用コピー。全回帰・比較検査・SAVESYSログ、配置前後の診断、修正後の検査、予備測定結果を保存する。ROM・生PCM・実行体はGitに含めない。
+
+## ローカル実出力・正常終了の結果（#3517）
+
+ローカルTerminalでの短いprobeを経て、既定出力streamと主clockを明示したCoreAudio tapでqueued/stop1各600frame ABBAを取得した。計8runとも左右全標本が受理列と完全一致し、末尾欠落0。詳細とlabelは[収録記録](MACOS_LOOPBACK_AUDIO.md)を参照。queuedは各483,946標本、stop1は483,946〜483,947標本で、各runの受理件数をそのまま比較した。
+
+全8runの測定中gap/underrun/lost=0、排出後queued=0。queued方式のみ排出後underrunが各1、stop1は0だった。設定・入力hash不変、ASBD/主clock/時刻/trace正常、形式・装置変更通知0、回収エラーなし。Sigma側へ排出後の固定待機を追加していない。Macの機能・保存起動・長時間性能・デジタル出力検査は完了。既知8回帰差とCPU平均1.62%増の結果は維持し、標準音源の採用は自動変更しない。Linux機は使用していない。
