@@ -1,4 +1,4 @@
-"""Summarize the recorded live Windows ABBA; no acceptance threshold. MIT."""
+"""Summarize a recorded live ABBA; no acceptance threshold. MIT."""
 from pathlib import Path
 import argparse
 import csv
@@ -34,8 +34,9 @@ for variant in ('forth', 'native'):
     averages[variant]['process_cpu_seconds'] = statistics.mean(r['process_cpu_seconds'] for r in runs)
 change = {key: (averages['native'][key]/averages['forth'][key]-1)*100 for key in averages['forth']}
 result = {'runs': summary, 'paired_means': averages, 'native_change_percent': change,
-          'limits': 'Windows, this workload and monitoring only; actual output waveform and listening not captured. '
+          'limits': manifest.get('platform', 'Unspecified platform') + ', this workload and monitoring only; actual output waveform and listening not captured. '
                     'Process CPU includes startup and 180 warmup frames; per-frame timings exclude warmup. '
+                    'Unix RUSAGE_CHILDREN may also include descendants waited by Sigma; Windows uses GetProcessTimes. '
                     'CPU span includes any guest-triggered SOUND-SYNC; gen_us is final frame synthesis only.'}
 (args.directory / 'analysis.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
 print(json.dumps({'paired_means': averages, 'native_change_percent': change}, indent=2))
