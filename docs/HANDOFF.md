@@ -1,5 +1,9 @@
 # 引継ぎ（2026-12-22）
 
+## 中断：2026-12-22 22:00
+
+レモンの指示で実装・検証を停止した。最新状態は[中断時引き継ぎ](HANDOFF_NATIVE_SELECTION_2026-12-22.md)を優先する。IRQ修正後は3OS全54試験と保存native IRQ、製品入口のWindows音声4回が成功。最終結果の既存文書反映とtque完了記録が残る。新しい試験・buildを始めず、再開指示を待つ。以下はそれ以前の経過として読む。
+
 ## 現行：Forth既定・native選択式を製品へ反映
 
 レモンの承認で#3550を実装。`sigma play.fs --fm-engine native`で選び、無指定はForth。両方式を1つのSAVESYSに含め、保存起動時はhost handleを引き継がず、正常終了のbounded drainと失敗時のnative解放を行う。[使い方](NATIVE_AUDIO_SELECTION.md)、[3OSの製品検査結果](NATIVE_AUDIO_PRODUCT_RESULTS.md)を参照。
