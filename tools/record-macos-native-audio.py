@@ -1,5 +1,6 @@
 """Record only a launched Sigma process through the private CoreAudio tap. MIT."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -26,12 +27,26 @@ def state():
             'devices': read('system_profiler', 'SPAudioDataType')}
 
 
-def idle():
-    run = subprocess.run(['pgrep', '-x', 'sigma'], capture_output=True)
-    if run.returncode == 0:
-        raise RuntimeError('existing Sigma process; refusing capture')
-    if run.returncode != 1:
-        raise RuntimeError('could not check for existing Sigma processes')
+@contextmanager
+def recording_lock(root):
+    # Only serialize our recorder in this workspace. The tap selects its own
+    # child PID, so unrelated Sigma applications need not be closed.
+    import fcntl
+    path = root / 'build/macos-native-capture.lock'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('a+') as lock:
+        try:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError('another capture is running in this workspace') from None
+        try:
+            lock.seek(0)
+            lock.truncate()
+            lock.write(str(os.getpid()) + '\n')
+            lock.flush()
+            yield
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
 
 def stop(process):
@@ -76,7 +91,11 @@ def main():
     if not runtime_name or not helper.is_file():
         parser.error('PATH Sigma and compiled build/macos-audio-tap are required')
     runtime = Path(runtime_name)
-    idle()
+    with recording_lock(root):
+        record(root, args, runtime, helper)
+
+
+def record(root, args, runtime, helper):
     out = root / 'build/macos-native-capture' / args.label
     out.mkdir(parents=True, exist_ok=False)
     manifest = {'frames': args.frames, 'exit_mode': args.exit_mode, 'runtime': str(runtime),
@@ -102,7 +121,6 @@ def main():
     save()
     try:
         for index, variant in enumerate(('forth', 'native', 'native', 'forth'), 1):
-            idle()
             if fixed_inputs() != manifest['inputs']:
                 raise RuntimeError('fixed inputs changed before capture')
             target = out / f'{index}-{variant}'
