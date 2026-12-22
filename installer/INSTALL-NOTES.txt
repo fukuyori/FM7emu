@@ -1,0 +1,18 @@
+FM7emu
+
+ROMs, disks, tapes and games are not included. Supply your own lawfully obtained
+files. Use FM7emu.exe --help for the current command-line options.
+
+The executable contains the compiled Forth program and Sigma runtime. SDL3.dll
+and the two src/*.tcl UI resources must remain beside the executable as supplied.
+The settings UI also needs a Tcl/Tk runtime discoverable by Sigma (SIGMA_WISH or
+PATH; Sigma may use an installed Git for Windows Tcl/Tk).
+
+The Start menu shortcut sets the working directory to the installation folder.
+When launching from a terminal, use that folder as the working directory and
+supply an explicit ROM directory and media paths. User data is not installed
+and is not removed by the uninstaller.
+
+Copyright and third-party license notices are in licenses/. The bundled runtime
+keeps its original Sigma, SDL and third-party notices. The application source
+and its notices are available at https://github.com/fukuyori/FM7emu .
