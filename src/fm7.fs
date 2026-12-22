@@ -26,11 +26,12 @@ INCLUDE src/video.fs
 INCLUDE src/psg.fs
 INCLUDE src/beep.fs
 INCLUDE src/fm-card.fs
+INCLUDE src/synth.fs
+INCLUDE src/fm-engine.fs
+\ Compile the CPU IRQ callback after dispatch so it follows the selected card.
 : MAIN-CARD-IRQ? ( -- flag ) MAIN-FDC-IRQ? FM-CARD-IRQ? OR ;
 ' MAIN-CARD-IRQ? IS MAIN-EXTERNAL-IRQ?
 ' MAIN-IRQ-UPDATE IS FM-CARD-IRQ-UPDATE
-INCLUDE src/synth.fs
-INCLUDE src/fm-engine.fs
 INCLUDE src/main.fs
 INCLUDE src/sub.fs
 INCLUDE src/machine.fs
