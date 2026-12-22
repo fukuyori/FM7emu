@@ -91,7 +91,7 @@ native選択の既存`fm-integration`は修正前18成功/4失敗、修正後22�
 | 最終版情報付きpayload | `build/distribution-script-final-irqfix-20261222/` |
 | 最終unsigned Inno test | `build/distribution-installer-final-irqfix-20261222/` |
 
-Linuxは`fuk@192.168.12.12`、専用copy `~/Dropbox/.agent/FM7emu/native-product-linux-20261222-2147-irqfix`。DISPLAY=:0、実XwaylandのXAUTHORITYを読み取って指定する（今回`/run/user/1000/.mutter-Xwaylandauth.S3YX03`）。Macは`fuk@192.168.12.16`（macintosh25.local）、専用copy `~/Dropbox/.agent/FM7emu/native-product-macos-20261222-2148-irqfix`。login PATHを使う。接続先/runtimeは再開時に確認し、変わった条件を混ぜない。
+接続先・利用者session・GUI認証pathの詳細を含む共有版は、指定の私有領域`Dropbox/.agent/FM7emu/handoff-native-selection-20261222-2200.md`へ保存した。再開時に接続先/runtimeを確認し、変わった条件を混ぜない。
 
 古い専用copy・録音・失敗ログは保持している。今回の検査終了後、子担当は全員終了し、コマンドsessionも残っていない。
 
