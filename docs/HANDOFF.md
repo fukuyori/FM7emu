@@ -4,7 +4,7 @@
 
 [収録手順と結果](MACOS_LOOPBACK_AUDIO.md)を参照。SSH起動ではOSの音声録音拒否により全0値だったが、利用者のローカルTerminal実行で19:19のprobeを取得した。4runとも非0音声・設定不変・counter0、traceと時刻の検査は正常。ただし左右PCMの完全一致anchorがなく、#3535でstream形式とクロックを確認する。600frame本収録は短い検査の合格後に行う。
 
-診断のJSON保存不具合は修正し、Swift metadata self-test成功。runnerの全Sigma起動拒否は同じ作業フォルダーの収録ロックに変更し、重複拒否と解放をMacで検査した。既定出力・音量・マイク・TCC設定を変更していない。Macの性能比較と機能検査は完了しており、Linux機は使用していない。
+診断のJSON保存不具合は修正し、Swift metadata self-test成功。runnerの全Sigma起動拒否は同じ作業フォルダーの収録ロックに変更し、重複拒否と解放をMacで検査した。比較診断用にdevice streamと出力clockを明示するhelperを共有先へ配置し、Macの型チェック・コンパイル・self-test・helpが成功した。次はローカルで同じ`probe`コマンドを実行して新構成を比較する。既定出力・音量・マイク・TCC設定を変更していない。Macの性能比較と機能検査は完了しており、Linux機は使用していない。
 
 ## 現行：Mac長時間ABBAを完了、収録診断の準備
 

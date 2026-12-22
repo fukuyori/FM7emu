@@ -31,6 +31,23 @@ def decode(metadata, raw):
     require(metadata.get('storageFailure') == 0, 'capture storage failure')
     require(metadata.get('cleanupErrors') == [], 'cleanup failed or absent')
     require(metadata.get('formatUnchanged') is True and metadata['format'] == metadata['finalFormat'], 'ASBD changed')
+    if metadata.get('tapKind') == 'deviceStreamOfProcesses':
+        require(metadata.get('aggregateInputFormatUnchanged') is True
+                and metadata.get('aggregateInputFormat') == metadata['format']
+                and metadata.get('aggregateInputFinalFormat') == metadata['format'],
+                'aggregate IOProc ASBD differs from tap ASBD')
+        require(metadata.get('aggregateClock') == 'defaultOutputMainSubDevice'
+                and metadata.get('tapDriftCompensation') is False
+                and metadata.get('physicalOutputZeroed') is True
+                and metadata.get('tapStreamIndex') == 0,
+                'unexpected device-stream capture topology')
+        uid = metadata.get('defaultOutputUID')
+        require(isinstance(uid, str) and bool(uid)
+                and metadata.get('tapDeviceUID') == uid
+                and metadata.get('aggregateMainSubDeviceUID') == uid
+                and metadata.get('aggregateFinalMainSubDeviceUID') == uid
+                and metadata.get('formatNotifications') == 0,
+                'capture clock/device changed or format notification received')
     for device in ('Input', 'Output'):
         before = integer(metadata.get(f'default{device}Before'), f'default {device}', 1)
         require(before == metadata.get(f'default{device}After'), f'default {device} changed')
@@ -229,6 +246,27 @@ def self_test():
             raw = b''.join(blocks)
             decoded, _ = decode(m, raw)
             assert np.array_equal(decoded, np.column_stack([expected] * 2))
+            device = dict(copy.deepcopy(m), tapKind='deviceStreamOfProcesses',
+                aggregateInputFormat=copy.deepcopy(fmt), aggregateInputFinalFormat=copy.deepcopy(fmt),
+                aggregateInputFormatUnchanged=True, aggregateClock='defaultOutputMainSubDevice',
+                tapDriftCompensation=False, physicalOutputZeroed=True, tapStreamIndex=0,
+                defaultOutputUID='test-output', tapDeviceUID='test-output',
+                aggregateMainSubDeviceUID='test-output', aggregateFinalMainSubDeviceUID='test-output',
+                formatNotifications=0)
+            assert np.array_equal(decode(device, raw)[0], decoded)
+            for mutate in (lambda x: x['aggregateInputFormat'].update(sampleRate=44100),
+                           lambda x: x['aggregateInputFinalFormat'].update(channelsPerFrame=1),
+                           lambda x: x.update(aggregateInputFormatUnchanged=False),
+                           lambda x: x.update(tapDriftCompensation=True),
+                           lambda x: x.update(formatNotifications=1),
+                           lambda x: x.update(aggregateFinalMainSubDeviceUID='other-device')):
+                broken = copy.deepcopy(device); mutate(broken)
+                try:
+                    decode(broken, raw)
+                except ValueError:
+                    pass
+                else:
+                    raise AssertionError('invalid device-stream capture accepted')
             big = copy.deepcopy(m)
             big['format']['formatFlags'] |= 2
             big['finalFormat']['formatFlags'] |= 2

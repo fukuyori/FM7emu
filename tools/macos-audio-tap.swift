@@ -35,8 +35,9 @@ func check(_ s: OSStatus, _ op: String) throws {
     if s != noErr { throw Failure("\(op): OSStatus=\(s) hex=\(String(UInt32(bitPattern: s), radix: 16))") }
 }
 func read<T>(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector, _ initial: T,
-             qualifier: UnsafeRawPointer? = nil, qualifierSize: UInt32 = 0) throws -> T {
-    var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+             qualifier: UnsafeRawPointer? = nil, qualifierSize: UInt32 = 0,
+             scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) throws -> T {
+    var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope,
                                              mElement: kAudioObjectPropertyElementMain)
     var value = initial, size = UInt32(MemoryLayout<T>.size)
     try withUnsafeMutablePointer(to: &value) {
@@ -44,6 +45,55 @@ func read<T>(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector, _ ini
     }
     guard size == MemoryLayout<T>.size else { throw Failure("property size mismatch") }
     return value
+}
+// AudioHardwareBase.h: streams are AudioStreamIDs; virtual ASBD is the IOProc
+// format, physical ASBD is the hardware transaction format. Never set either.
+func streamIDs(_ device: AudioObjectID, _ scope: AudioObjectPropertyScope) throws -> [AudioObjectID] {
+    var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams,
+        mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    var size: UInt32 = 0
+    try check(AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size), "stream list size")
+    guard Int(size) % MemoryLayout<AudioObjectID>.size == 0 else { throw Failure("invalid stream list size") }
+    if size == 0 { return [] }
+    var result = Array(repeating: AudioObjectID(0), count: Int(size) / MemoryLayout<AudioObjectID>.size)
+    let expected = size
+    try result.withUnsafeMutableBytes {
+        try check(AudioObjectGetPropertyData(device, &address, 0, nil, &size, $0.baseAddress!), "stream list")
+    }
+    guard size == expected else { throw Failure("stream list changed while reading") }
+    return result
+}
+func rateObservation(_ device: AudioObjectID, _ selector: AudioObjectPropertySelector) -> [String: Any] {
+    do { return ["value": try read(device, selector, Double(0))] }
+    catch { return ["error": String(describing: error)] }
+}
+func deviceSnapshot(_ device: AudioObjectID) throws -> [String: Any] {
+    var result: [String: Any] = ["device": device,
+        "nominalSampleRate": rateObservation(device, kAudioDevicePropertyNominalSampleRate),
+        "actualSampleRate": rateObservation(device, kAudioDevicePropertyActualSampleRate)]
+    for (name, scope) in [("input", kAudioObjectPropertyScopeInput), ("output", kAudioObjectPropertyScopeOutput)] {
+        result[name] = try streamIDs(device, scope).enumerated().map { index, id -> [String: Any] in
+            ["index": index, "stream": id,
+             "virtual": asbd(try read(id, kAudioStreamPropertyVirtualFormat, AudioStreamBasicDescription())),
+             "physical": asbd(try read(id, kAudioStreamPropertyPhysicalFormat, AudioStreamBasicDescription()))]
+        }
+    }
+    return result
+}
+func sameFormat(_ left: AudioStreamBasicDescription, _ right: AudioStreamBasicDescription) -> Bool {
+    NSDictionary(dictionary: asbd(left)).isEqual(to: asbd(right))
+}
+func zeroOutput(_ output: UnsafeMutablePointer<AudioBufferList>) {
+    for buffer in UnsafeMutableAudioBufferListPointer(output) {
+        if let data = buffer.mData {
+            data.initializeMemory(as: UInt8.self, repeating: 0, count: Int(buffer.mDataByteSize))
+        }
+    }
+}
+struct PropertyWatch {
+    let object: AudioObjectID
+    var address: AudioObjectPropertyAddress
+    let block: AudioObjectPropertyListenerBlock
 }
 struct Record {
     var callback = 0, index = 0, buffers = 0, offset = 0, bytes = 0
@@ -54,7 +104,7 @@ final class Storage {
     let capacity = 64 * 1024 * 1024, maxRecords = 65536
     let raw: UnsafeMutableRawPointer
     var records: [Record]
-    var used = 0, count = 0, callbacks = 0, failure = 0
+    var used = 0, count = 0, callbacks = 0, failure = 0, formatNotifications = 0
     init() {
         raw = .allocate(byteCount: capacity, alignment: 16)
         raw.initializeMemory(as: UInt8.self, repeating: 0, count: capacity)
@@ -107,9 +157,20 @@ func capture(pid: pid_t, seconds: Double, destination: URL) throws {
                  qualifier: $0, qualifierSize: UInt32(MemoryLayout<pid_t>.size))
     }
     guard process != kAudioObjectUnknown else { throw Failure("PID has no HAL process object") }
-    // Swift spelling and composition follow the fixed AudioCap source. This
-    // mixdown is not asserted to represent DAC output or an unconverted stream.
-    let description = CATapDescription(stereoMixdownOfProcesses: [process])
+    // SDK CATapDescription.h: device stream index, not AudioStreamID.
+    // Reject any physical input streams before creating a tap or aggregate.
+    guard try streamIDs(beforeOutput, kAudioObjectPropertyScopeInput).isEmpty else {
+        throw Failure("default output has physical input streams; refusing microphone-capable aggregate")
+    }
+    let outputStreams = try streamIDs(beforeOutput, kAudioObjectPropertyScopeOutput)
+    guard outputStreams.count == 1 else { throw Failure("exactly one physical output stream required") }
+    let outputUID = try read(beforeOutput, kAudioDevicePropertyDeviceUID, "" as CFString) as String
+    let outputBefore = try deviceSnapshot(beforeOutput)
+    let selectedVirtual = try read(outputStreams[0], kAudioStreamPropertyVirtualFormat, AudioStreamBasicDescription())
+    guard selectedVirtual.mSampleRate == 48000, selectedVirtual.mChannelsPerFrame == 2 else {
+        throw Failure("default output stream must already be 48k stereo; no setters are used")
+    }
+    let description = CATapDescription(processes: [process], deviceUID: outputUID, stream: 0)
     description.uuid = UUID()
     description.isPrivate = true
     description.muteBehavior = .unmuted
@@ -117,11 +178,31 @@ func capture(pid: pid_t, seconds: Double, destination: URL) throws {
     var io: AudioDeviceIOProcID?
     var started = false
     var cleanupErrors: [String] = []
+    let queue = DispatchQueue(label: "fm7emu.capture")
+    let storage = Storage()
+    var watches: [PropertyWatch] = []
+    func watch(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+               _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) throws {
+        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope,
+                                                mElement: kAudioObjectPropertyElementMain)
+        let block: AudioObjectPropertyListenerBlock = { _, _ in
+            storage.formatNotifications += 1
+            if storage.failure == 0 { storage.failure = 3 }
+        }
+        try check(AudioObjectAddPropertyListenerBlock(object, &address, queue, block), "add format listener")
+        watches.append(PropertyWatch(object: object, address: address, block: block))
+    }
     func collect(_ status: OSStatus, _ name: String) {
         if status != noErr { cleanupErrors.append("\(name): \(status)") }
     }
     func cleanup() {
         if started { collect(AudioDeviceStop(aggregate, io), "stop"); started = false }
+        // Listener blocks and IO blocks share the serial queue. Remove before
+        // destroying observed objects; normal completion drains queue afterward.
+        for var item in watches {
+            collect(AudioObjectRemovePropertyListenerBlock(item.object, &item.address, queue, item.block), "remove format listener")
+        }
+        watches.removeAll()
         if let proc = io { collect(AudioDeviceDestroyIOProcID(aggregate, proc), "destroy IOProc"); io = nil }
         if aggregate != 0 { collect(AudioHardwareDestroyAggregateDevice(aggregate), "destroy aggregate"); aggregate = 0 }
         if tap != 0 { collect(AudioHardwareDestroyProcessTap(tap), "destroy tap"); tap = 0 }
@@ -130,19 +211,47 @@ func capture(pid: pid_t, seconds: Double, destination: URL) throws {
     try check(AudioHardwareCreateProcessTap(description, &tap), "create tap")
     let format = try read(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
     guard format.mFormatID == kAudioFormatLinearPCM, format.mBytesPerFrame > 0 else { throw Failure("linear PCM required") }
-    let outputUID = try read(beforeOutput, kAudioDevicePropertyDeviceUID, "" as CFString) as String
-    // Tap-only aggregate: no physical input device (and no microphone) is added.
-    // This topology must be validated on the target Mac before accepting capture.
+    guard sameFormat(format, selectedVirtual) else { throw Failure("device-stream tap differs from selected output virtual ASBD") }
+    // AudioHardware.h: main subdevice is the aggregate time source. A physical
+    // output UID is NOT an AudioClockDevice UID; do not use ClockDeviceKey.
+    guard try streamIDs(beforeOutput, kAudioObjectPropertyScopeInput).isEmpty else {
+        throw Failure("physical input streams appeared before aggregate creation")
+    }
     let composition: [String: Any] = [
         kAudioAggregateDeviceNameKey: "FM7emu diagnostic \(pid)", kAudioAggregateDeviceUIDKey: UUID().uuidString,
         kAudioAggregateDeviceIsPrivateKey: true,
+        kAudioAggregateDeviceMainSubDeviceKey: outputUID,
+        kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: outputUID,
+                                                kAudioSubDeviceDriftCompensationKey: false]],
         kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: false,
         kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString,
                                          kAudioSubTapDriftCompensationKey: false]]]
     try check(AudioHardwareCreateAggregateDevice(composition as CFDictionary, &aggregate), "create aggregate")
-    let queue = DispatchQueue(label: "fm7emu.capture")
-    let storage = Storage()
-    try check(AudioDeviceCreateIOProcIDWithBlock(&io, aggregate, queue) { now, input, time, _, output in
+    let aggregateInputs = try streamIDs(aggregate, kAudioObjectPropertyScopeInput)
+    guard aggregateInputs.count == 1 else { throw Failure("aggregate must have exactly the tap input stream") }
+    let inputFormat = try read(aggregateInputs[0], kAudioStreamPropertyVirtualFormat, AudioStreamBasicDescription())
+    guard sameFormat(format, inputFormat) else { throw Failure("aggregate input virtual ASBD differs from tap ASBD") }
+    let aggregateBefore = try deviceSnapshot(aggregate)
+    let mainClock = try read(aggregate, kAudioAggregateDevicePropertyMainSubDevice, "" as CFString) as String
+    guard mainClock == outputUID else { throw Failure("aggregate main subdevice differs from requested output") }
+    try watch(tap, kAudioTapPropertyFormat)
+    for id in [outputStreams[0], aggregateInputs[0]] {
+        try watch(id, kAudioStreamPropertyVirtualFormat)
+        try watch(id, kAudioStreamPropertyPhysicalFormat)
+    }
+    for id in [beforeOutput, aggregate] {
+        try watch(id, kAudioDevicePropertyNominalSampleRate)
+        try watch(id, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput)
+        try watch(id, kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput)
+    }
+    try watch(aggregate, kAudioAggregateDevicePropertyMainSubDevice)
+    try watch(system, kAudioHardwarePropertyDefaultInputDevice)
+    try watch(system, kAudioHardwarePropertyDefaultOutputDevice)
+    guard sameFormat(format, try read(aggregateInputs[0], kAudioStreamPropertyVirtualFormat, AudioStreamBasicDescription())) else {
+        throw Failure("aggregate input format changed during listener setup")
+    }
+    try check(AudioDeviceCreateIOProcIDWithBlock(&io, aggregate, queue) { now, input, time, physicalOutput, output in
+        zeroOutput(physicalOutput)
         storage.ingest(now, input, time, output)
     }, "create IOProc")
     let done = DispatchSemaphore(value: 0)
@@ -158,18 +267,33 @@ func capture(pid: pid_t, seconds: Double, destination: URL) throws {
     fflush(stdout)
     _ = done.wait(timeout: .now() + seconds)
     let finalFormat = try read(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
+    let finalInputs = try streamIDs(aggregate, kAudioObjectPropertyScopeInput)
+    guard finalInputs == aggregateInputs else { throw Failure("aggregate input stream list changed") }
+    let finalInputFormat = try read(finalInputs[0], kAudioStreamPropertyVirtualFormat, AudioStreamBasicDescription())
+    let aggregateAfter = try deviceSnapshot(aggregate)
+    let outputAfter = try deviceSnapshot(beforeOutput)
+    let finalMainClock = try read(aggregate, kAudioAggregateDevicePropertyMainSubDevice, "" as CFString) as String
+    let inputFormatUnchanged = mainClock == finalMainClock && sameFormat(format, finalInputFormat) && sameFormat(inputFormat, finalInputFormat)
     cleanup()
     queue.sync {} // Drain callbacks before reading or releasing storage.
     let afterOutput = try read(system, kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(0))
     let afterInput = try read(system, kAudioHardwarePropertyDefaultInputDevice, AudioObjectID(0))
     let formatUnchanged = NSDictionary(dictionary: asbd(format)).isEqual(to: asbd(finalFormat))
-    let success = formatUnchanged && storage.failure == 0 && storage.callbacks > 0 && cleanupErrors.isEmpty
+    let success = formatUnchanged && inputFormatUnchanged && storage.failure == 0 && storage.callbacks > 0 && cleanupErrors.isEmpty
         && beforeOutput == afterOutput && beforeInput == afterInput
     let metadata: [String: Any] = ["pid": pid, "processObject": process, "requestedSeconds": seconds,
-        "tapKind": "stereoMixdownOfProcesses", "format": asbd(format),
+        "tapKind": "deviceStreamOfProcesses", "tapDeviceUID": outputUID, "tapStreamIndex": 0,
+        "aggregateClock": "defaultOutputMainSubDevice", "tapDriftCompensation": false,
+        "aggregateMainSubDeviceUID": mainClock, "aggregateFinalMainSubDeviceUID": finalMainClock,
+        "formatNotifications": storage.formatNotifications,
+        "physicalOutputZeroed": true, "format": asbd(format),
+        "aggregateInputFormat": asbd(inputFormat), "aggregateInputFinalFormat": asbd(finalInputFormat),
+        "aggregateInputFormatUnchanged": inputFormatUnchanged,
+        "outputDeviceBefore": outputBefore, "outputDeviceAfter": outputAfter,
+        "aggregateBefore": aggregateBefore, "aggregateAfter": aggregateAfter,
         "finalFormat": asbd(finalFormat), "formatUnchanged": formatUnchanged, "defaultOutputUID": outputUID, "rawBytes": storage.used,
         "callbacks": storage.callbacks, "storageFailure": storage.failure,
-        "storageFailureMeaning": "0=none, 1=overflow, 2=null/empty buffer",
+        "storageFailureMeaning": "0=none, 1=overflow, 2=null/empty buffer, 3=format/rate/stream/device notification",
         "defaultOutputBefore": beforeOutput, "defaultOutputAfter": afterOutput,
         "defaultInputBefore": beforeInput, "defaultInputAfter": afterInput,
         "cleanupErrors": cleanupErrors, "captureCompleted": success,
@@ -187,6 +311,14 @@ func capture(pid: pid_t, seconds: Double, destination: URL) throws {
 }
 let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments == ["--self-test"] {
+    let outputMemory = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16)
+    outputMemory.initializeMemory(as: UInt8.self, repeating: 0x7f, count: 64)
+    var outputList = AudioBufferList(mNumberBuffers: 1,
+        mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: 64, mData: outputMemory))
+    withUnsafeMutablePointer(to: &outputList) { zeroOutput($0) }
+    let outputZeroed = UnsafeRawBufferPointer(start: outputMemory, count: 64).allSatisfy { $0 == 0 }
+    outputMemory.deallocate()
+    guard outputZeroed else { fputs("Physical output zeroing self-test failed\n", stderr); exit(1) }
     let metadata: [String: Any] = ["timestamp": stamp(AudioTimeStamp()), "format": asbd(AudioStreamBasicDescription())]
     guard JSONSerialization.isValidJSONObject(metadata),
           (try? JSONSerialization.data(withJSONObject: metadata)) != nil else {
@@ -197,7 +329,7 @@ if arguments == ["--self-test"] {
     exit(0)
 }
 if arguments == ["--help"] {
-    print("Usage: macos-audio-tap --pid PID --seconds SECONDS --output NEW_DIRECTORY\n       macos-audio-tap --self-test\nRequires macOS 14.2+. Capture may request system audio permission.\nCaptures the specified HAL process using stereo mixdown. No microphone capture.\nDuration: >0 and <=30 seconds; memory: 64 MiB/65536 buffer records.\nSaves unconverted buffer bytes and timestamps; does not judge PCM equality.\n--self-test checks metadata serialization without opening capture.")
+    print("Usage: macos-audio-tap --pid PID --seconds SECONDS --output NEW_DIRECTORY\n       macos-audio-tap --self-test\nRequires macOS 14.2+. Capture may request system audio permission.\nCaptures the specified HAL process on default output stream 0. Uses that output as aggregate main clock. Rejects physical input streams. Aggregate output is zeroed.\nDuration: >0 and <=30 seconds; memory: 64 MiB/65536 buffer records.\nSaves unconverted buffer bytes and timestamps; does not judge PCM equality.\n--self-test checks metadata serialization and synthetic output zeroing without opening capture.")
     exit(0)
 }
 do {

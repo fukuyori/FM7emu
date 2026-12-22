@@ -120,3 +120,15 @@ cd ~/Dropbox/.agent/FM7emu/native-macos-20261222-1821
 tapは48kHz float32を報告するが、値はS16を32768で割った格子に一致しない。既定出力のnominal/actual rateはともに48000。形式変換・クロック・tap観測点のどこで差が生じたかは、これらの値だけでは確定できない。#3535で実streamのASBDとクロック構成を確認する。相関係数や任意の誤差で合格基準を緩めない。
 
 起動時の`existing Sigma process; refusing capture`は、他のSigmaまで拒否するrunnerのチェックによるものだった。runnerは同じ作業フォルダーの収録だけをファイルロックで排他するよう変更した。別のSigmaを停止せず、収録対象はrunnerが起動した子PIDで指定する。Macで別Sigmaの継続、重複収録の拒否、正常終了・例外後のロック再取得を確認した。この検査では収録APIを呼んでいない。
+
+### device streamと出力クロックを明示する比較診断
+
+#3535では、`CATapDescription(processes:deviceUID:stream:)`で既定出力のstream 0と対象PIDを指定する。公開SDKは、このtapが指定streamと同じ形式になると規定している。private aggregateには既定出力をsubdeviceとして加え、`kAudioAggregateDeviceMainSubDeviceKey`へそのUIDを指定する。このキーはaggregateの時刻源を選ぶ契約であり、AudioClockDevice用のキーとは異なる。tapとsubdeviceのdrift compensationは無効にする。
+
+既定出力に物理input streamがあれば開始前に拒否する。aggregateの物理output bufferは常に0で埋め、Sigmaの元の再生はunmutedのままにする。既定装置や音量のsetterは使用しない。tapとaggregate入力のvirtual ASBDが異なれば収録を拒否し、開始終了のstream一覧・virtual/physical ASBD・nominal/actual rateをmetadataへ残す。解析器もaggregate入力とtap形式の一致を検査する。
+
+tap形式、出力とaggregate入力のvirtual/physical形式、nominal rate、stream一覧、主clock、既定装置の変更通知も、IOと同じserial queueで監視する。通知があれば失敗扱いとし、停止・listener解除・資源破棄・queue drainの後に結果を読む。通知登録・解除の失敗も成功として扱わない。開始終了のASBD照合だけでは、途中の変更と復元を検出できないためである。
+
+Macで全文の型チェック、収録APIを呼ばないmetadata保存・合成outputゼロ化のself-test、実helpが成功した。主担当が同じ共有先でコンパイルし、旧helperを残して新helperを配置した。ソースSHA256は`bcc70b16a020a9bef990b600e5561ba3ae41e5c7e391261d04bdbf1c7d52962c`、実行ファイルは`ffd165d6acfb125cb5f7884445c941b75833fc72d0bf89a2586d1ad211d87820`。
+
+これは原因を切り分けるための比較構成であり、PCM差を解消したという結論ではない。新構成での実収録とlistenerの登録・解除は、次のローカルprobeで検査する。設定不変・資源回収・時刻・左右PCMを照合してから結果を判断する。同じ`probe`コマンドを使い、旧収録データは残す。
