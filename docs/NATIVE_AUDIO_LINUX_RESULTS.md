@@ -1,5 +1,13 @@
 # Linux native音源の検証記録（#3455）
 
+## 再開時の設定画面検査（#3504）
+
+2026-12-22 20:11、Mac/Linuxへの再アクセス許可を受け、WindowsのSigmaを起動せずLinux工程を再開した。PATH実行体のSHA256は下記の再インストール後の値と一致し、既存Sigmaプロセスなし。Macで修正した`src/disk-settings.tcl`をLinuxの専用比較コピーへ反映した。
+
+初回はSSH環境からDISPLAY=:0だけを指定し、Xwayland認証エラーでTkへ接続できなかった。layout等の`passed 0 failed 0`はスキップであり、成功に数えていない。同じ利用者の稼働XwaylandプロセスからDISPLAY/XAUTHORITY/XDG_RUNTIME_DIRを読み取り、既存GUIセッションへ正しく接続して再検査した。認証設定やXサーバーのアクセス制御は変更していない。
+
+Forth/native両版でdisk-layout（13条件を含む1試験）、disk-ui34、disk-zip-ui16、tape-ui13、gamepad-ui24項目がすべて成功した。設定画面の短画面検査#3504を完了。これは修正箇所と関連試験の再検査であり、再インストール後に全52本を繰り返した結果ではない。音源候補の既知8回帰差の期待値は変更していない。
+
 ## 現行：再インストール後に時刻差を解消（#3505）
 
 2026-12-22 17:59、レモンの再インストール後にPATHの実行体を確認。`/usr/bin/sigma` → `/usr/lib/sigma/sigma`、版表示0.15.7、SHA256 `d3787a42d6ffe0d65336e9f7ebb37bb5b760724cf8f21e3096f94ac1f8d98640`。同じ最小APIの期限はYM2203が293688、YM2608が587376で、両方active=true。Windows受け入れ版の時刻と一致した。
