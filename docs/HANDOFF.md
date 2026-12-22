@@ -1,5 +1,9 @@
 # 引継ぎ（2026-12-22）
 
+## 現行：Issue12の契約確定質問へ返信
+
+レモンの指示で[同tick順序とS16LE混合比へ回答](https://github.com/fukuyori/ForthSigma/issues/12#issuecomment-7944872525)。FM7emuとして両方「確定してよい」と回答した。PARTS32を使った独自混合であることと、照合済み範囲・実機検証・標準採用の区別を明記。投稿後に本文一致を確認。測定の中断状態は変更していない。
+
 ## 現行：Linux再インストール後、時刻契約差を解消
 
 [Linux結果](NATIVE_AUDIO_LINUX_RESULTS.md)を参照。新しいPATH実行体0.15.7のSHA256はd3787a42...。最小API期限293688/587376、MED10388、時刻3012、API144035、Forth4/4・native13/13検査、SAVESYS辞書と実ROMheadless180frameの保存playerが成功。source hashも一致。Issue12 comment7944417917へ解消を報告し、追加調査依頼を取り下げた。#3505を完了にする。

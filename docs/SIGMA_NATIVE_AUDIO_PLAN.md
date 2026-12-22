@@ -1,5 +1,14 @@
 # Sigma Issue #12：FM7emuへの接続・比較計画
 
+## 2026-12-22：Sigma共通契約の確定への回答
+
+[Issue #12の追加質問へ回答](https://github.com/fukuyori/ForthSigma/issues/12#issuecomment-7944872525)し、FM7emuとして次の2点を「確定してよい」とした。
+
+- 同tickのTimer A満了→Timer B満了（mode/CSM/IRQを含む）→標本生成→呼出し順のWRITE/READ/INPUT。これまでの照合範囲では順序変更を求めない。実チップ内部の全順序を検証した意味ではない。
+- SND-CHIP-S16LEの提示されたYM2203/YM2608混合式。FM7emuのnative候補はYM2203/PARTS32を使い、SSG平均・DC除去・既存ゲイン・本体PSG/BEEPとの混合を自分で行うため、S16LE混合比の変更を求めない。YM2608の実機音量比やPC8001emuの用途をFM7emuとして検証した意味ではない。
+
+この回答はレモンの指示に基づく。標準音源の採用・既存回帰差・残るOS測定は別工程として保持する。
+
 > 現行のMED・Windows出力修正版の結果は[NATIVE_AUDIO_MED.md](NATIVE_AUDIO_MED.md)を参照。以下の旧実行体の結果・未導入という記述は当時の履歴として保持する。
 
 ## 現行のタスク構成（2026-12-22）
