@@ -69,8 +69,9 @@ VARIABLE TYPE-INPUT-REQUESTED
  DUP 10 = IF TYPE-LAST @ 13 = IF DROP 0 TYPE-LAST ! EXIT THEN DROP 13 THEN
  DUP TYPE-LAST ! KEY-SEND 2 TYPE-DELAY ! ;
 
+DEFER PLAYER-COMMAND ( -- ) :NONAME ." sigma play.fs" ; IS PLAYER-COMMAND
 : PLAYER-USAGE ( -- )
- ." Sigma FM-7" CR ." Usage: sigma play.fs [options]" CR
+ ." Sigma FM-7" CR ." Usage: " PLAYER-COMMAND ."  [options]" CR
  ."   --roms DIR      ROM directory (default: roms/fm7)" CR
  ."   --tape FILE     Mount a T77 or ZIP cassette (read-only)" CR
  ."   --tape-member N Select T77 file N in ZIP (0-based; single file is automatic)" CR
@@ -85,6 +86,7 @@ VARIABLE TYPE-INPUT-REQUESTED
  ."   --mute          Disable host sound output (headless always has no device)" CR
  ."   --no-fm         Disable the FM sound card (default: enabled)" CR
  ."   --fm            Enable the FM sound card explicitly" CR
+ ."   --fm-engine NAME Select forth (default) or native (Sigma YMFM)" CR
  ."   --keypad-joystick Use keypad directions, 0/decimal buttons (default: numeric)" CR
  ."   --trace-disk-ui Legacy option; accepted without tracing" CR
  ."   --png FILE      Save the final 640x200 image" CR
@@ -100,6 +102,11 @@ VARIABLE TYPE-INPUT-REQUESTED
  S>NUMBER? 0= IF PLAYER-ARG-ERROR THROW THEN
  DROP DUP 1 < IF PLAYER-ARG-ERROR THROW THEN ;
 : PLAYER-OPTION ( address length -- )
+ 2DUP S" --fm-engine" COMPARE 0= IF
+  2DROP NEXT-ARG
+  2DUP S" forth" COMPARE 0= IF 2DROP 0 FM-ENGINE! EXIT THEN
+  S" native" COMPARE 0= IF 1 FM-ENGINE! EXIT THEN PLAYER-ARG-ERROR THROW
+ THEN
  2DUP S" --keypad-joystick" COMPARE 0= IF 2DROP TRUE HOST-KEYPAD-JOYSTICK ! EXIT THEN
  2DUP S" --no-fm" COMPARE 0= IF 2DROP FALSE FM-CARD-PRESENT ! EXIT THEN
  2DUP S" --fm" COMPARE 0= IF 2DROP TRUE FM-CARD-PRESENT ! EXIT THEN
@@ -219,20 +226,29 @@ DEFER PLAYER-FOCUSED? ( -- flag ) ' WINDOW-FOCUSED? IS PLAYER-FOCUSED?
  2 0 DO I DISK-DIRTY? 0= PLAYER-DISCARD-CHANGES @ OR IF I DISK-DISCARD THEN LOOP
  R> ?DUP IF ." Recovery failed; unsaved changes cannot survive process exit. Error: " DUP . CR THROW THEN ;
 : PLAYER-RUN ( -- )
+ FALSE PLAYER-STOP !
  PLAYER-HEADLESS @ PLAYER-LIMIT @ 0= AND IF PLAYER-ARG-ERROR THROW THEN
  PLAYER-ROMS PLAYER-PATH@ ROM-LOAD PLAYER-DISKS-OPEN FM7-POWER PLAYER-TAPE-OPEN HOST-KEYS-RESET
  PAD-UI-STARTUP
  AUDIO-OPEN
  PLAYER-TYPE-PATH @ IF PLAYER-TYPE-PATH PLAYER-PATH@ TYPE-LOAD THEN
  PLAYER-LOOP PLAYER-DISKS-EXPORT ;
+: PLAYER-NORMAL-RUN ( -- ) PLAYER-RUN AUDIO-DRAIN ;
+: PLAYER-FINAL-CLEANUP ( -- )
+ ['] PLAYER-CLEANUP CATCH >R ['] FM-CARD-CLOSE CATCH
+ R> DUP IF NIP ELSE DROP THEN THROW ;
 : FM7-PLAYER ( -- )
- ['] PLAYER-RUN CATCH >R ['] PLAYER-CLEANUP CATCH
+ ['] PLAYER-NORMAL-RUN CATCH >R ['] PLAYER-FINAL-CLEANUP CATCH
  R> DUP IF NIP ELSE DROP THEN THROW
  PLAYER-HEADLESS @ IF CONSOLE-DUMP THEN
  PLAYER-PNG @ IF PLAYER-SAVE-PNG THEN
  ." Frames: " MACHINE-FRAMES @ . CR ;
 : FM7-MAIN ( -- ) PLAYER-ARGS PLAYER-HELP @ IF PLAYER-USAGE EXIT THEN FM7-PLAYER ;
 : FM7-START ( -- )
- ['] FM7-MAIN CATCH ?DUP IF ." FM7 error: " . CR PLAYER-USAGE TRUE ABORT" player stopped" THEN ;
+ FM-ENGINE-ENTRY
+ ['] FM7-MAIN CATCH ?DUP IF
+  DUP FM-NATIVE-UNAVAILABLE = IF
+   ." Native FM requires a Sigma build with YMFM audio APIs enabled." CR
+  THEN ." FM7 error: " . CR PLAYER-USAGE TRUE ABORT" player stopped" THEN ;
 BASE !
 PREVIOUS PREVIOUS PREVIOUS PREVIOUS DEFINITIONS

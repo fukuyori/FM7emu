@@ -2,6 +2,8 @@
 
 FM音声の速度改善と検証結果は[FM_PERFORMANCE.md](docs/FM_PERFORMANCE.md)を参照。製品版の音声は48kHzのまま。32kHzは私有試作で、まだCLIには追加していない。
 
+FM音源は従来のForth版が既定。YMFM対応Sigma 0.15.7では`--fm-engine native`でnative版を選べる。方式の違いと保存起動・終了処理は[音源の選択](docs/NATIVE_AUDIO_SELECTION.md)を参照。`--fm-engine forth`で明示的に従来版を選べる。
+
 FORTH/Σ 0.15.3 全部入り版で動かすFM-7エミュレーター。BASIC、映像、キー入力、タイマー、PSG・BEEP、FM音源カード（YM2203のFM・独立SSG）、音声出力、2Dディスクの読み書き、T77テープの読込を実装した。F-BASIC V3.0L10で起動・FILES・LOAD・SAVEを確認した。利用者が既存音源の出力を確認済み。FM確認音は、単音が小さく、和音の音量はよく、歪みなしとの聴取結果を得た。
 
 ## 起動
