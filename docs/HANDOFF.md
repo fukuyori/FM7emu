@@ -1,5 +1,11 @@
 # 引継ぎ（2026-12-22）
 
+## 現行：Mac長時間ABBAを完了、収録診断の準備
+
+[Mac結果](NATIVE_AUDIO_MACOS_RESULTS.md)を参照。18000frame×4の全回counter0・入力hash不変、72000行の記録が有効。frame末尾生成は53.54%短縮だが、全体CPU平均は1.62%増。この条件でMacの全体負荷低減とは判断しない。
+
+[CoreAudio収録診断](MACOS_LOOPBACK_AUDIO.md)はMacでコンパイル/実help成功、Python runnerと解析も準備し合成負例を検査。#3526で短い収録から権限・PCM一致・回収を検査し、その後600frame ABBAへ進む。Linux機は使わず、中断したLinux測定を再開していない。
+
 ## 現行：Linuxを使わずMac工程へ着手、機能・保存起動を検査
 
 [Mac結果](NATIVE_AUDIO_MACOS_RESULTS.md)を参照。MacのPATH実行体0.15.7（b9d28884）でForth4/4・native13/13、API144035、MED10388、時刻3012、SAVESYS辞書/player起動が成功。全回帰で見つかった共通の短画面配置失敗を#3523で修正し、Windows/Macのlayoutと関連UI試験が成功。layout再検査反映の集計は52/52対44/52、既知8差は保持する。

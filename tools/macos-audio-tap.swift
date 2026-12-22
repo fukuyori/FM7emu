@@ -1,0 +1,201 @@
+/*
+CoreAudio setup adapted from insidegui/AudioCap, commit
+6f609e8ad1b1e11fa0e8edbe91864cb099f00de3.
+Copyright (c) 2024 Guilherme Rambo
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+- Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+- Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+
+import Foundation
+import AudioToolbox
+import CoreAudio
+import Darwin
+
+struct Failure: Error { let message: String; init(_ message: String) { self.message = message } }
+func check(_ s: OSStatus, _ op: String) throws {
+    if s != noErr { throw Failure("\(op): OSStatus=\(s) hex=\(String(UInt32(bitPattern: s), radix: 16))") }
+}
+func read<T>(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector, _ initial: T,
+             qualifier: UnsafeRawPointer? = nil, qualifierSize: UInt32 = 0) throws -> T {
+    var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                             mElement: kAudioObjectPropertyElementMain)
+    var value = initial, size = UInt32(MemoryLayout<T>.size)
+    try withUnsafeMutablePointer(to: &value) {
+        try check(AudioObjectGetPropertyData(id, &address, qualifierSize, qualifier, &size, $0), "read \(selector)")
+    }
+    guard size == MemoryLayout<T>.size else { throw Failure("property size mismatch") }
+    return value
+}
+struct Record {
+    var callback = 0, index = 0, buffers = 0, offset = 0, bytes = 0
+    var channels: UInt32 = 0
+    var now = AudioTimeStamp(), input = AudioTimeStamp(), output = AudioTimeStamp()
+}
+final class Storage {
+    let capacity = 64 * 1024 * 1024, maxRecords = 65536
+    let raw: UnsafeMutableRawPointer
+    var records: [Record]
+    var used = 0, count = 0, callbacks = 0, failure = 0
+    init() {
+        raw = .allocate(byteCount: capacity, alignment: 16)
+        raw.initializeMemory(as: UInt8.self, repeating: 0, count: capacity)
+        records = Array(repeating: Record(), count: maxRecords)
+    }
+    deinit { raw.deallocate() }
+    // Called only on the serial IO queue; no file IO or resizable storage here.
+    func ingest(_ now: UnsafePointer<AudioTimeStamp>, _ input: UnsafePointer<AudioBufferList>,
+                _ time: UnsafePointer<AudioTimeStamp>, _ output: UnsafePointer<AudioTimeStamp>) {
+        guard failure == 0 else { return }
+        let list = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
+        guard !list.isEmpty else { failure = 2; return }
+        for (index, buffer) in list.enumerated() {
+            let size = Int(buffer.mDataByteSize)
+            guard count < maxRecords, size <= capacity - used else { failure = 1; return }
+            guard size > 0, let data = buffer.mData else { failure = 2; return }
+            raw.advanced(by: used).copyMemory(from: data, byteCount: size)
+            records[count] = Record(callback: callbacks, index: index, buffers: list.count,
+                offset: used, bytes: size, channels: buffer.mNumberChannels,
+                now: now.pointee, input: time.pointee, output: output.pointee)
+            count += 1; used += size
+        }
+        callbacks += 1
+    }
+}
+func stamp(_ t: AudioTimeStamp) -> [String: Any] {
+    ["sampleTime": t.mSampleTime, "hostTime": String(t.mHostTime), "rateScalar": t.mRateScalar,
+     "wordClockTime": String(t.mWordClockTime), "flags": t.mFlags.rawValue, "reserved": t.mReserved,
+     "smpte": ["subframes": Int(t.mSMPTETime.mSubframes), "subframeDivisor": Int(t.mSMPTETime.mSubframeDivisor),
+       "counter": t.mSMPTETime.mCounter, "type": t.mSMPTETime.mType, "flags": t.mSMPTETime.mFlags,
+       "hours": Int(t.mSMPTETime.mHours), "minutes": Int(t.mSMPTETime.mMinutes),
+       "seconds": Int(t.mSMPTETime.mSeconds), "frames": Int(t.mSMPTETime.mFrames)]]
+}
+func asbd(_ f: AudioStreamBasicDescription) -> [String: Any] {
+    ["sampleRate": f.mSampleRate, "formatID": f.mFormatID, "formatFlags": f.mFormatFlags,
+     "bytesPerPacket": f.mBytesPerPacket, "framesPerPacket": f.mFramesPerPacket,
+     "bytesPerFrame": f.mBytesPerFrame, "channelsPerFrame": f.mChannelsPerFrame,
+     "bitsPerChannel": f.mBitsPerChannel, "reserved": f.mReserved]
+}
+@available(macOS 14.2, *)
+func capture(pid: pid_t, seconds: Double, destination: URL) throws {
+    guard !FileManager.default.fileExists(atPath: destination.path) else { throw Failure("output already exists") }
+    try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+    let system = AudioObjectID(kAudioObjectSystemObject)
+    let beforeOutput = try read(system, kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(0))
+    let beforeInput = try read(system, kAudioHardwarePropertyDefaultInputDevice, AudioObjectID(0))
+    var selectedPID = pid
+    let process = try withUnsafePointer(to: &selectedPID) {
+        try read(system, kAudioHardwarePropertyTranslatePIDToProcessObject, AudioObjectID(0),
+                 qualifier: $0, qualifierSize: UInt32(MemoryLayout<pid_t>.size))
+    }
+    guard process != kAudioObjectUnknown else { throw Failure("PID has no HAL process object") }
+    // Swift spelling and composition follow the fixed AudioCap source. This
+    // mixdown is not asserted to represent DAC output or an unconverted stream.
+    let description = CATapDescription(stereoMixdownOfProcesses: [process])
+    description.uuid = UUID()
+    description.isPrivate = true
+    description.muteBehavior = .unmuted
+    var tap = AudioObjectID(0), aggregate = AudioObjectID(0)
+    var io: AudioDeviceIOProcID?
+    var started = false
+    var cleanupErrors: [String] = []
+    func collect(_ status: OSStatus, _ name: String) {
+        if status != noErr { cleanupErrors.append("\(name): \(status)") }
+    }
+    func cleanup() {
+        if started { collect(AudioDeviceStop(aggregate, io), "stop"); started = false }
+        if let proc = io { collect(AudioDeviceDestroyIOProcID(aggregate, proc), "destroy IOProc"); io = nil }
+        if aggregate != 0 { collect(AudioHardwareDestroyAggregateDevice(aggregate), "destroy aggregate"); aggregate = 0 }
+        if tap != 0 { collect(AudioHardwareDestroyProcessTap(tap), "destroy tap"); tap = 0 }
+    }
+    defer { cleanup(); for error in cleanupErrors { fputs("cleanup: \(error)\n", stderr) } }
+    try check(AudioHardwareCreateProcessTap(description, &tap), "create tap")
+    let format = try read(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
+    guard format.mFormatID == kAudioFormatLinearPCM, format.mBytesPerFrame > 0 else { throw Failure("linear PCM required") }
+    let outputUID = try read(beforeOutput, kAudioDevicePropertyDeviceUID, "" as CFString) as String
+    // Tap-only aggregate: no physical input device (and no microphone) is added.
+    // This topology must be validated on the target Mac before accepting capture.
+    let composition: [String: Any] = [
+        kAudioAggregateDeviceNameKey: "FM7emu diagnostic \(pid)", kAudioAggregateDeviceUIDKey: UUID().uuidString,
+        kAudioAggregateDeviceIsPrivateKey: true,
+        kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: false,
+        kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: description.uuid.uuidString,
+                                         kAudioSubTapDriftCompensationKey: false]]]
+    try check(AudioHardwareCreateAggregateDevice(composition as CFDictionary, &aggregate), "create aggregate")
+    let queue = DispatchQueue(label: "fm7emu.capture")
+    let storage = Storage()
+    try check(AudioDeviceCreateIOProcIDWithBlock(&io, aggregate, queue) { now, input, time, _, output in
+        storage.ingest(now, input, time, output)
+    }, "create IOProc")
+    let done = DispatchSemaphore(value: 0)
+    signal(SIGINT, SIG_IGN); signal(SIGTERM, SIG_IGN)
+    let signals = [SIGINT, SIGTERM].map { number -> DispatchSourceSignal in
+        let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+        source.setEventHandler { done.signal() }; source.resume(); return source
+    }
+    defer { for source in signals { source.cancel() } }
+    try check(AudioDeviceStart(aggregate, io), "start capture")
+    started = true
+    print("CAPTURE-STARTED")
+    fflush(stdout)
+    _ = done.wait(timeout: .now() + seconds)
+    let finalFormat = try read(tap, kAudioTapPropertyFormat, AudioStreamBasicDescription())
+    cleanup()
+    queue.sync {} // Drain callbacks before reading or releasing storage.
+    let afterOutput = try read(system, kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(0))
+    let afterInput = try read(system, kAudioHardwarePropertyDefaultInputDevice, AudioObjectID(0))
+    let formatUnchanged = NSDictionary(dictionary: asbd(format)).isEqual(to: asbd(finalFormat))
+    let success = formatUnchanged && storage.failure == 0 && storage.callbacks > 0 && cleanupErrors.isEmpty
+        && beforeOutput == afterOutput && beforeInput == afterInput
+    let metadata: [String: Any] = ["pid": pid, "processObject": process, "requestedSeconds": seconds,
+        "tapKind": "stereoMixdownOfProcesses", "format": asbd(format),
+        "finalFormat": asbd(finalFormat), "formatUnchanged": formatUnchanged, "defaultOutputUID": outputUID, "rawBytes": storage.used,
+        "callbacks": storage.callbacks, "storageFailure": storage.failure,
+        "storageFailureMeaning": "0=none, 1=overflow, 2=null/empty buffer",
+        "defaultOutputBefore": beforeOutput, "defaultOutputAfter": afterOutput,
+        "defaultInputBefore": beforeInput, "defaultInputAfter": afterInput,
+        "cleanupErrors": cleanupErrors, "captureCompleted": success,
+        "records": storage.records.prefix(storage.count).map { r -> [String: Any] in
+            ["callback": r.callback, "buffer": r.index, "buffers": r.buffers, "offset": r.offset,
+             "bytes": r.bytes, "channels": r.channels, "now": stamp(r.now),
+             "inputTime": stamp(r.input), "outputTime": stamp(r.output)]
+        }]
+    try Data(bytes: storage.raw, count: storage.used).write(to: destination.appendingPathComponent("buffers.raw"))
+    try JSONSerialization.data(withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys])
+        .write(to: destination.appendingPathComponent("capture.json"))
+    guard success else { throw Failure("capture failed; inspect capture.json") }
+    print("Saved raw capture; PCM equivalence has NOT been evaluated: \(destination.path)")
+}
+let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments == ["--help"] {
+    print("Usage: macos-audio-tap --pid PID --seconds SECONDS --output NEW_DIRECTORY\nRequires macOS 14.2+. Capture may request system audio permission.\nCaptures the specified HAL process using stereo mixdown. No microphone capture.\nDuration: >0 and <=30 seconds; memory: 64 MiB/65536 buffer records.\nSaves unconverted buffer bytes and timestamps; does not judge PCM equality.")
+    exit(0)
+}
+do {
+    guard arguments.count == 6, arguments[0] == "--pid", arguments[2] == "--seconds", arguments[4] == "--output",
+          let pid = Int32(arguments[1]), pid > 0, let seconds = Double(arguments[3]),
+          seconds.isFinite, seconds > 0, seconds <= 30, !arguments[5].isEmpty else { throw Failure("Invalid arguments. Use --help.") }
+    guard #available(macOS 14.2, *) else { throw Failure("macOS 14.2+ required") }
+    try capture(pid: pid, seconds: seconds, destination: URL(fileURLWithPath: arguments[5], isDirectory: true))
+} catch {
+    fputs("macos-audio-tap: \(error)\n", stderr)
+    exit(1)
+}

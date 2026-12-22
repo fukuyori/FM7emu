@@ -41,4 +41,25 @@ Linuxの同じ検査失敗は#3504に残す。このMac修正の成功をLinux�
 
 #3516で同じ固定入力の18000frame ABBAを行い、#3517で受理PCMと実出力の照合へ進む。性能測定と収録・別検査は同じMacで重ねない。収録方式は#3518でCoreAudio process tapを調査。権限と診断toolの準備後に短い検査から行う。
 
+## 18000frame ABBA結果（#3516）
+
+Apple M5の同じMacでForth/native/native/Forthの順に直列実行。全4回がexit0、各14374368標本、gap/underrun/lost=0、入力hash不変。72000行の記録を照合し、負の区間時間は0件。実行体hash、既定出力、音量/muteは前後一致した。
+
+| run | 版 | process CPU秒 |
+|---|---|---:|
+| 1 | Forth | 149.558684 |
+| 2 | native | 152.138105 |
+| 3 | native | 152.190599 |
+| 4 | Forth | 149.933061 |
+
+| 2回の平均 | Forth | native | nativeの変化 |
+|---|---:|---:|---:|
+| process CPU秒 | 149.745873 | 152.164352 | +1.62% |
+| frame末尾の音源生成ms | 3.528277 | 1.639232 | -53.54% |
+| pace込みframe全体ms | 16.636026 | 16.636079 | ほぼ同じ |
+
+この条件でframe末尾の生成は短縮したが、全体CPU負荷の低減は得られなかった。Windowsの32.37%低減をMacへ適用しない。process CPUはUnixのRUSAGE_CHILDRENで、起動・180frame warmup・終了と回収済み子孫を含み得る。frame末尾生成はguest I/O中のSOUND-SYNCを含む全音源費用とは異なる。動作周波数を固定した複数機での統計評価や、ゲーム全般のFPS判定ではない。
+
+性能測定後に[収録診断](MACOS_LOOPBACK_AUDIO.md)をコンパイルし、実help表示が成功した。次は#3526の短い収録検査で、指定Sigmaだけをtapする経路と権限・PCM一致を確認する。
+
 私有証拠はWindowsの`build/native-audio-macos-20261222/`とMac専用コピー。全回帰・比較検査・SAVESYSログ、配置前後の診断、修正後の検査、予備測定結果を保存する。ROM・生PCM・実行体はGitに含めない。

@@ -1,0 +1,99 @@
+# macOSの既定出力を変えないデジタル音声収録の調査
+
+2026-12-22、#3518。SDKと公開サンプルで確認したAPI契約、および次に行う診断操作を記録する。
+
+## 結論と現在の到達点
+
+第一候補はCoreAudio process tap。既定出力を変更するAPIを使わず、既存出力device UID/streamを対象とするtapを作成できる。`CATapUnmuted`は収録とhardwareへの再生を両立する契約である。ただし本調査ではtap作成・収録・権限要求を実行していない。メイン担当が性能測定後にコンパイルし、収録実行の判断後に、収録可否と受理PCMとの完全一致を検査する。
+
+本工程で行ったMac操作は、SSH経由でのSDKヘッダの読み取りのみ。Linux機には接続していない。既定デバイス、音量、TCC設定、Sigmaを変更していない。後述の公開サンプルでSwift名を確認し、診断ソースを準備した。Mac上でのtypecheck・コンパイルはメイン担当が性能測定後に行う。収録実行は権限要求を含めて判断した後に行う。
+
+作業引き継ぎ時の環境情報はmacOS 27.2.1/arm64、既定出力は内蔵スピーカー48 kHz/stereo、BlackHole 2chはインストール済みだが既定出力ではない。この情報は本調査で再取得していない。
+
+## 一次資料
+
+接続先の`xcrun --show-sdk-path`は`/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk`。以下の表はそのSDK内の宣言・説明を2026-12-22に読んだ結果。後述のSwift診断は公開サンプルも参照し、その表示条件を保持した。Appleヘッダの実装コードは転載していない。
+
+| ヘッダ（各frameworkのHeaders内） | 確認した契約 |
+| --- | --- |
+| CoreAudio/AudioHardwareTapping.h | `AudioHardwareCreateProcessTap`/`AudioHardwareDestroyProcessTap`はmacOS 14.2以降 |
+| CoreAudio/CATapDescription.h | process選択、stereo/mono mixdown、device UIDとstream指定、private、mute behavior |
+| CoreAudio/AudioHardware.h | PIDからprocess objectへの変換、tapのASBD、private aggregate/tap構成、IOProcとtimestamp |
+| ScreenCaptureKit/SCStream.h | audio output type、capturesAudio、sampleRate、channelCount、captureMicrophone |
+
+## CoreAudioで準備する診断の設計
+
+1. 収録前に既定outputのobject ID/UID、stream index/ASBD、音量とmuteの読取値を記録する。設定値は書き換えない。
+2. 再生するSigmaのPIDを`kAudioHardwarePropertyTranslatePIDToProcessObject`のqualifierへ`pid_t`として渡す。返る`kAudioObjectUnknown`はエラーなしでも起こる契約なので、その場合は収録を開始しない。PIDは音声子プロセスを含め、実際にHALへ出力しているプロセスを確認する。
+3. process、既定出力のdevice UID、streamを指定した`CATapDescription`を構成する。`privateTap`を有効、mute behaviorを`CATapUnmuted`とする。device stream指定のtapは、そのstreamのformatに一致する契約。mono/stereo mixdown版は変換を挟むため、まずdevice stream指定を検討する。
+4. tap作成後、`kAudioTapPropertyUID`と`kAudioTapPropertyFormat`を読む。formatは`AudioStreamBasicDescription`であり、float32/stereoであることを決め打ちしない。
+5. `AudioHardwareCreateAggregateDevice`でprivate aggregateを作成し、`kAudioAggregateDeviceTapListKey`でtap UIDを登録する。`AudioDeviceCreateIOProcIDWithBlock`または`AudioDeviceCreateIOProcID`でそのaggregateにIOProcを接続し、`AudioDeviceStart`で開始する。`kAudioSubTapDriftCompensationKey`は0とし、実際のformatとrateを記録する。既定output/inputのsetterや、物理出力deviceへの再生IOProcは使用しない。メイン担当が短い既知PCMの診断で、tapだけのaggregateの作成・開始結果を記録する。
+6. 入力`AudioBufferList`を元のbuffer構成・byte列のまま保存し、各callbackのbyte数、累積frame位置、`inNow`/`inInputTime`の全値とvalid flagsを記録する。NULL bufferやformat変更、欠落、overflowは診断失敗とし、黙って補間しない。IO callbackから直接ファイル書込を行わず、事前確保した領域へ退避する設計にする。
+7. 停止時は`AudioDeviceStop`、`AudioDeviceDestroyIOProcID`、`AudioHardwareDestroyAggregateDevice`、`AudioHardwareDestroyProcessTap`の順に回収し、各OSStatusを記録する。途中失敗でも作成済み資源を回収する。既定output/inputと音量/muteを再読し、開始前と照合する。
+
+propertyの読取、tap作成、aggregate作成、IOProc登録、IO開始・停止、各資源の破棄について、それぞれ`noErr`を成功条件とする。失敗はAPI名、OSStatusの符号付き数値・hex（印字可能ならFourCCも）、作成済みobject IDを記録する。非zeroを一律に権限エラーとは解釈しない。`noErr`でもprocess objectがunknown、入力bufferが来ない、継続的にゼロ、期待formatと違う場合は収録成功ではない。
+
+private tapは作成clientだけに可視という契約。private aggregateも一時的なHAL objectの作成であり、システムに一切影響しない処理とは扱わない。tap/aggregate作成とIO開始によるCPU負荷、バッファリング、対象processとの相互作用は実測が必要。`kAudioAggregateDeviceTapAutoStartKey`を非zeroにした場合、aggregateのstartはtapが最初の音声を受けるまで待つ契約で、private指定も必須。無音時の開始待ちを考慮する必要がある。
+
+## 時刻と比較の限界
+
+IOProcの`inInputTime`は入力先頭frameの取得時刻を表す。valid flagsを確認せずsample timeやhost timeを使用しない。これをSigmaの送信packet IDやDACでの提示時刻と同一とは扱わない。packetとの対応は既存の受理PCMログと内容・順序を比較して決める。
+
+tapの観測点はデジタル音声経路であり、スピーカーの音響出力を測るものではない。また今回読んだ宣言だけでは、hardware volumeや後段の変換に対する厳密な観測位置までは確定しない。Sigmaの受理mono16 PCMを左右両chと比較し、尾部欠落・挿入・重複・左右差を報告する。floatが得られた場合も元のfloat値を保持する。任意の許容誤差で一致と判定しない。完全一致しなければ、形式変換・rate変換・tap観測点を追加調査し、原因を確定するまで合格にしない。
+
+## 権限とScreenCaptureKitの位置付け
+
+現SDKにAPIがあることと、SSH起動した診断が音声収録を許可されることは別である。**権限の可否は、まだ実行で確認していない。** 今回のヘッダ確認では、CoreAudio process tapのTCC状態、署名やCLI起動元への権限帰属は確定していない。`NSAudioCaptureUsageDescription`は後述の公開サンプルで実使用を確認して診断用Info.plistへ追加した。これはApple公式宣言の証拠とは区別する。
+
+本工程では収録APIを呼ばず、権限promptを起こしていない。許可を確認するために実収録を試す操作は、本調査では行わない。メイン担当が診断toolを用意して実行する段階で権限の可否を確認する。診断実行に進む前に、権限要求を伴う操作について別途判断する。
+
+ScreenCaptureKitも候補として残る。SDK上は`SCStreamOutputTypeAudio`でCMSampleBuffer内のAudioBufferListを受け取り、`capturesAudio=true`、`sampleRate=48000`、`channelCount=2`を指定できる。`captureMicrophone`は既定falseであり、明示的にもfalseとする。`excludesCurrentProcessAudio`は収録プロセス自身の除外で、Sigma PID指定の代用ではない。画面/アプリのfilter、権限、buffer timestampと実出力の対応は追加確認が必要。今回ScreenCaptureKitの起動や画面共有対象の列挙は実施していない。
+
+BlackHoleを既定にする方法やmulti-output deviceへの切替は、今回の「既定出力を変えない」条件には採用しない。既定inputのマイク収録も目的のデジタルPCM比較には使用しない。
+
+## 次の判断
+
+process tapを優先する。準備した最小診断をメイン担当が性能測定後にコンパイルし、Swift importと公開APIだけを使う構成を確認する。収録は長時間性能測定と分離し、最初は短い既知PCMで形式・時刻・回収・設定不変を確認する。成功後に既存`prototypes/native-audio/bench.fs`と`loopback-trace.fs`の受理PCM・尾部比較へ進む。#3518ではこの後に実収録と受理PCMの比較を行うため、本資料の作成で完了とはしない。
+
+## 準備した最小診断と性能測定後の確認
+
+[AudioCap README](https://github.com/insidegui/AudioCap/blob/6f609e8ad1b1e11fa0e8edbe91864cb099f00de3/README.md)、[ProcessTap.swift](https://github.com/insidegui/AudioCap/blob/6f609e8ad1b1e11fa0e8edbe91864cb099f00de3/AudioCap/ProcessTap/ProcessTap.swift)、[CoreAudioUtils.swift](https://github.com/insidegui/AudioCap/blob/6f609e8ad1b1e11fa0e8edbe91864cb099f00de3/AudioCap/ProcessTap/CoreAudioUtils.swift)、[Info.plist](https://github.com/insidegui/AudioCap/blob/6f609e8ad1b1e11fa0e8edbe91864cb099f00de3/AudioCap/Info.plist)を固定commitで参照した。READMEは公開の権限check/request APIがなく、私用TCC APIを無効にすれば初回収録開始時に権限を要求すると説明している。今回の診断は私用TCCを使わず、この説明を現環境で実証したとも扱わない。sampleが述べる導入版14.4と、SDK宣言の14.2は区別する。
+
+[LICENSE](https://github.com/insidegui/AudioCap/blob/6f609e8ad1b1e11fa0e8edbe91864cb099f00de3/LICENSE)を確認した。Swiftソース先頭へ著作権・再配布条件・免責を保持した。診断バイナリを配布する場合も、その条件に従い同じ表示を付属文書等へ保持する。
+
+`tools/macos-audio-tap.swift`と`tools/macos-audio-tap-Info.plist`を準備し、Macの性能測定終了後に次の構成でコンパイルと実際の`--help`表示を確認した。exit0、コンパイル診断なし。収録APIの実行と権限の確認は、短い収録検査で別に行う。
+
+```sh
+xcrun swiftc -swift-version 5 -module-cache-path build/swift-module-cache tools/macos-audio-tap.swift \
+  -framework AudioToolbox -framework CoreAudio \
+  -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist \
+  -Xlinker tools/macos-audio-tap-Info.plist -o build/macos-audio-tap
+build/macos-audio-tap --help
+```
+
+引数は`--pid PID --seconds SECONDS --output NEW_DIRECTORY`。`--help`と引数検査は収録APIを呼ばない。実収録はこの段階では実行しない。最大30秒、事前確保64 MiBと65536 buffer recordの上限があり、overflowを記録し非zero終了する。SIGINT/SIGTERMでは停止・回収・記録へ進む。SIGKILLや異常終了での回収は保証しない。
+
+sampleでSwift名を確認できた`stereoMixdownOfProcesses`を使用し、指定PIDのHAL objectだけを対象にする。前述のdevice stream指定方式は将来の比較候補であり、現在の実装には含めていない。tap-only private aggregateを使い、物理input deviceは追加しない。sampleの物理outputをaggregateへ含める構成からは意図的に差があり、tap-only構成で開始できることは現地確認が必要。
+
+callbackではraw byteと各bufferのindex/channel数/byte数/連結ファイル内offset、およびcallbackのnow/input/output timestampを事前確保領域へ記録する。終了後に`buffers.raw`と`capture.json`を新規ディレクトリへ書く。rawの並びはcallback順、その中のbuffer順。ASBDは開始・終了時に保存し、差があれば失敗とする。format変更が途中で起きて元へ戻るケースやtimestampの連続性は自動判定せず、後段の検査に残る。生のhostTime/wordClockTimeはJSON数値精度を失わないよう10進文字列で保持する。
+
+収録完了判定は無入力・NULL/空buffer・overflow・終了時format差・回収失敗・既定input/output差の検出までである。全ゼロ音声、frame時刻の連続性、左右PCMの完全一致、volume/muteの不変は自動検証していない。ソースにvolume/mute/default setterはないが、これを実測の不変確認とは扱わない。processが実際の音声出力子PIDであるかの確認も実行側の責任。内容一致の判定には既存受理PCMログとの比較が別途必要。
+
+## 収録runnerと解析
+
+`tools/record-macos-native-audio.py`は専用コピーでSigmaを起動し、AUDIO-OPEN後にtapの開始を待つ。ゲスト時刻とPCMを先へ進めず、tap開始後にpaceの基準を設定して通常の先入れと測定を始める。指定PIDをhelperへ渡し、終了後0.5秒を収録してTERMでhelperを正常回収する。受理PCMの保存はdrainより前、排出後の固定待機はSigmaへ加えない。既定装置・音量/muteと入力hashを前後照合する。
+
+```sh
+python3 tools/record-macos-native-audio.py --frames 60 --label macos-probe-unique --exit-mode stop1
+```
+
+初回の音声録音許可が必要な場合はMac側で利用者が操作する。許可操作が30秒のready期限を超えるとそのcampaignは失敗として保存し、許可後に新しいlabelで再実行する。本測定とは分け、まず短い検査で経路を確かめる。
+
+`tools/analyze-macos-native-audio.py`はWindows上でASBDとbuffer配置を検証し、48kHz stereoの各channelをS16受理列と厳密比較する。sampleTime/hostTimeはvalid flagを確認し、sampleTimeが有効な区間のframe連続性を検査する。timestampをDAC時刻とは扱わない。PID、完了状態、hash記録、trace、排出後queued、設定不変も成功条件に含める。
+
+```powershell
+python tools/analyze-macos-native-audio.py build/macos-native-capture/macos-probe-unique
+python tools/analyze-macos-native-audio.py --self-test
+```
+
+Pythonの構文、実help、Forthのready word、解析の合成正例・末尾欠落・0値挿入・format破損・時刻飛び・PID不一致・中断campaignの拒否を検査した。実際の受理PCM一致は#3526で確認する。

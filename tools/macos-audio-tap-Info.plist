@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>local.fm7emu.audio-tap</string>
+	<key>CFBundleName</key>
+	<string>FM7emu Audio Tap Diagnostic</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>指定したSigmaの音声だけを記録し、送信した音声と一致するか確認します。マイクは使いません。</string>
+</dict>
+</plist>
