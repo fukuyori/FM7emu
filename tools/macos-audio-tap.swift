@@ -84,7 +84,7 @@ func stamp(_ t: AudioTimeStamp) -> [String: Any] {
     ["sampleTime": t.mSampleTime, "hostTime": String(t.mHostTime), "rateScalar": t.mRateScalar,
      "wordClockTime": String(t.mWordClockTime), "flags": t.mFlags.rawValue, "reserved": t.mReserved,
      "smpte": ["subframes": Int(t.mSMPTETime.mSubframes), "subframeDivisor": Int(t.mSMPTETime.mSubframeDivisor),
-       "counter": t.mSMPTETime.mCounter, "type": t.mSMPTETime.mType, "flags": t.mSMPTETime.mFlags,
+       "counter": t.mSMPTETime.mCounter, "type": t.mSMPTETime.mType.rawValue, "flags": t.mSMPTETime.mFlags.rawValue,
        "hours": Int(t.mSMPTETime.mHours), "minutes": Int(t.mSMPTETime.mMinutes),
        "seconds": Int(t.mSMPTETime.mSeconds), "frames": Int(t.mSMPTETime.mFrames)]]
 }
@@ -179,14 +179,25 @@ func capture(pid: pid_t, seconds: Double, destination: URL) throws {
              "inputTime": stamp(r.input), "outputTime": stamp(r.output)]
         }]
     try Data(bytes: storage.raw, count: storage.used).write(to: destination.appendingPathComponent("buffers.raw"))
+    guard JSONSerialization.isValidJSONObject(metadata) else { throw Failure("capture metadata is not valid JSON") }
     try JSONSerialization.data(withJSONObject: metadata, options: [.prettyPrinted, .sortedKeys])
         .write(to: destination.appendingPathComponent("capture.json"))
     guard success else { throw Failure("capture failed; inspect capture.json") }
     print("Saved raw capture; PCM equivalence has NOT been evaluated: \(destination.path)")
 }
 let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments == ["--self-test"] {
+    let metadata: [String: Any] = ["timestamp": stamp(AudioTimeStamp()), "format": asbd(AudioStreamBasicDescription())]
+    guard JSONSerialization.isValidJSONObject(metadata),
+          (try? JSONSerialization.data(withJSONObject: metadata)) != nil else {
+        fputs("Metadata serialization self-test failed\n", stderr)
+        exit(1)
+    }
+    print("METADATA-SELF-TEST-OK")
+    exit(0)
+}
 if arguments == ["--help"] {
-    print("Usage: macos-audio-tap --pid PID --seconds SECONDS --output NEW_DIRECTORY\nRequires macOS 14.2+. Capture may request system audio permission.\nCaptures the specified HAL process using stereo mixdown. No microphone capture.\nDuration: >0 and <=30 seconds; memory: 64 MiB/65536 buffer records.\nSaves unconverted buffer bytes and timestamps; does not judge PCM equality.")
+    print("Usage: macos-audio-tap --pid PID --seconds SECONDS --output NEW_DIRECTORY\n       macos-audio-tap --self-test\nRequires macOS 14.2+. Capture may request system audio permission.\nCaptures the specified HAL process using stereo mixdown. No microphone capture.\nDuration: >0 and <=30 seconds; memory: 64 MiB/65536 buffer records.\nSaves unconverted buffer bytes and timestamps; does not judge PCM equality.\n--self-test checks metadata serialization without opening capture.")
     exit(0)
 }
 do {

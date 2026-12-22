@@ -97,3 +97,18 @@ python tools/analyze-macos-native-audio.py --self-test
 ```
 
 Pythonの構文、実help、Forthのready word、解析の合成正例・末尾欠落・0値挿入・format破損・時刻飛び・PID不一致・中断campaignの拒否を検査した。実際の受理PCM一致は#3526で確認する。
+
+## 短い実収録の結果とローカル実行
+
+2026-12-22、SSHから60frame stop1 ABBAを試行した。最初はSMPTETimeの型をJSONに直接渡してNSInvalidArgumentExceptionとなった。SDKの実型を確認し、type/flagsをrawValueで保存するよう修正。Swiftのmetadata self-testとJSONの妥当性検査も追加し、再コンパイル後のself-testが成功した。最初の失敗記録は保持する。
+
+新しいlabelで再試行した4runは終了・回収・設定不変まで成功したが、tapの全標本が0値で、非0の受理PCMと一致しなかった。合格にはしていない。OSの公開ログに、起動元`com.apple.sshd-keygen-wrapper`について`access to kTCCServiceAudioCapture denied`、`Policy disallows prompt`が記録された。権限確認のために私用TCC APIや設定DBの変更は行っていない。
+
+SSHからの再収録は続けず、MacのローカルTerminalで利用者が明示的に起動・許可する。起動ファイルは`tools/run-macos-audio-capture.command`。既定の`probe`は60frame stop1 ABBAだけを収録する。保存データをメイン担当が解析し、経路が合格した後に`full`でqueued/stop1各600frame ABBAへ進む。
+
+```sh
+cd ~/Dropbox/.agent/FM7emu/native-macos-20261222-1821
+./tools/run-macos-audio-capture.command probe
+```
+
+ローカルGUI利用者が音声録音を許可する操作が次に必要である。許可した結果を含む実収録は、この操作の後に#3526で解析する。起動ファイルはSSH環境からの実行を拒否し、許可のない起動元を別の方法で偽装しない。Linux機も使用しない。

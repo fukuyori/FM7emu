@@ -62,4 +62,10 @@ Apple M5の同じMacでForth/native/native/Forthの順に直列実行。全4回�
 
 性能測定後に[収録診断](MACOS_LOOPBACK_AUDIO.md)をコンパイルし、実help表示が成功した。次は#3526の短い収録検査で、指定Sigmaだけをtapする経路と権限・PCM一致を確認する。
 
+## 実出力の短い検査（#3526）
+
+JSON保存時の診断ツール不具合を修正し、Swift self-test成功後に新しいlabelで60frame stop1 ABBAを実行した。4runの収録処理・回収・設定不変は成功したが、録音はすべて0値で、受理列の非0標本とは一致しなかった。ASBDは48kHz stereo float32、frame時刻等の構造検査は成功した。音声一致の合格にはしない。
+
+OSログでSSH起動元のkTCCServiceAudioCapture拒否とprompt不許可を確認した。MacのローカルTerminalから利用者が起動・許可する手順を[収録診断](MACOS_LOOPBACK_AUDIO.md)へ用意。現在のSSH経路では600frameの本収録へ進まない。利用者のローカル実行後、#3526で保存データを解析する。既定出力や音量の変更、マイク収録、TCC設定の書換えは行っていない。
+
 私有証拠はWindowsの`build/native-audio-macos-20261222/`とMac専用コピー。全回帰・比較検査・SAVESYSログ、配置前後の診断、修正後の検査、予備測定結果を保存する。ROM・生PCM・実行体はGitに含めない。

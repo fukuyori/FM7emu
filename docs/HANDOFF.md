@@ -1,5 +1,11 @@
 # 引継ぎ（2026-12-22）
 
+## 現行：Mac実収録はローカル利用者の許可操作へ
+
+[収録手順](MACOS_LOOPBACK_AUDIO.md)を参照。短い4runは全0値で受理PCMと不一致。OSログがSSH起動元の音声録音拒否・prompt不許可を示したため、その経路での再収録を止めた。MacのローカルTerminalで`tools/run-macos-audio-capture.command probe`を実行し、利用者が許可した後に#3526でデータ解析する。600frame本収録は短い検査の合格後に行う。
+
+診断のJSON保存不具合は修正し、Swift metadata self-test成功。既定出力・音量・マイク・TCC設定を変更していない。Macの性能比較と機能検査は完了しており、Linux機は使用していない。
+
 ## 現行：Mac長時間ABBAを完了、収録診断の準備
 
 [Mac結果](NATIVE_AUDIO_MACOS_RESULTS.md)を参照。18000frame×4の全回counter0・入力hash不変、72000行の記録が有効。frame末尾生成は53.54%短縮だが、全体CPU平均は1.62%増。この条件でMacの全体負荷低減とは判断しない。
