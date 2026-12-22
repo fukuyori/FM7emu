@@ -1,5 +1,11 @@
 # 引継ぎ（2026-12-22）
 
+## 現行：Linux比較を完了、全OSの採用方針を確認
+
+[採用案](NATIVE_AUDIO_ADOPTION_PROPOSAL.md)を作成。LinuxはCPU43.92%減・末尾生成75.89%短縮、native本収録4回が全標本一致。Forthは供給切れと音声不一致を4回中3回で記録し、[Issue1](https://github.com/fukuyori/FM7emu/issues/1)/#3548へ分離した。Linux全体を合格と読み替えない。設定画面の修正はLinuxでも成功した。
+
+今回WindowsのSigmaは起動していない。Windowsの既存結果とMacの完了記録を合わせ、Sigma APIは検査範囲で受入れ、FM7emuはForth既定のnative選択式を推奨する。既知8互換差を維持し、製品の既定値は変えていない。次はレモンが反映方式を決めてから製品への実装手順を具体化する。
+
 ## 現行：Mac本収録8回のPCM完全一致を確認
 
 [収録手順と結果](MACOS_LOOPBACK_AUDIO.md)を参照。20:01のqueued/stop1各600frame ABBA、計8runが左右全標本完全一致・末尾欠落0。測定中gap/underrun/lost=0、排出後queued=0。queued方式の排出後underrunは各1、stop1方式は0という差を記録した。設定不変、形式/装置通知0、資源回収、PID/ASBD/主clock/trace/時刻も合格。Macの機能・保存起動・長時間性能・デジタル出力工程を完了した。
