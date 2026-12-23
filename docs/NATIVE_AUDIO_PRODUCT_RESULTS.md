@@ -57,3 +57,11 @@ IRQ修正後の最終収録4回で最後の受理標本まで完全一致し、g
 | Windows/Mac保存IRQ・Windows live辞書の保存起動 | `build/native-product-integration-20261222/saved-irq-final/`、`saved-live-final-irqfix/` |
 | Windows製品入口の最終収録・短時間性能 | `build/product-entry-capture-20261222-2151-irqfix/`、`build/product-selection-bench-20261222-2153-irqfix/` |
 | 最終版情報付きpayload・unsigned installer | `build/distribution-script-final-irqfix-20261222/`、`build/distribution-installer-final-irqfix-20261222/` |
+
+## 本体LICENSE同梱後のscript動作確認（2026-12-23、#3568）
+
+上記の11ファイル検査後、レモンの承認で本体のMIT [LICENSE](../LICENSE)（Copyright (c) 2026 fukuyori）を追加し、配布rootへ同梱した。現行payloadは12ファイル＋manifestである。
+
+新しい`build/license-distribution-20261223/`で検証用`0.0.0`のunsigned release/installerを生成した。LICENSEの全文hash一致、全12ファイルのhash、manifestとInno対象の一致、exe/setup版、保存実行体の実helpが成功した。Innoログでroot LICENSEの圧縮を確認した。root LICENSE欠落、manifestからLICENSE除外、LICENSE内容改変の3条件を試験用コピーで与え、出力作成前の拒否も確認した。入力と旧成果物・導入済みSigmaの前後hashは全一致し、Sigma残存processは0だった。
+
+証拠は同folderの`results.json`、`positive-checks.json`、`negative-checks.json`とbuildログ。製品source・音源・署名経路は変更していないため、3OS回帰・録音は今回繰り返していない。実署名・実導入の確認は配布作成・導入の指示時に行う。

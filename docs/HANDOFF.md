@@ -1,5 +1,13 @@
 # 引継ぎ（2026-12-23）
 
+## 現行：本体LICENSEを追加・同梱し動作確認（#3564）
+
+レモンの「OK」により、本体MIT、`Copyright (c) 2026 fukuyori`の独立した[LICENSE](../LICENSE)を追加した。配布rootへ全文をコピーし、release/installerの明示リストとInnoを12ファイル＋manifestへ更新した。実装は`fe8d6bc`、案内・出所通知・版管理表は`7b8c2b5`でcommit/pushし、各remote一致を確認した。
+
+#3568では新規専用出力`build/license-distribution-20261223/`へ、script動作確認用`0.0.0`のunsigned SAVESYSとInno installerを作成した。LICENSEの全文hash一致、12ファイルのhash、manifestとInnoの対象一致、exe/setup版、保存実行体の実helpが成功。Innoログにもroot LICENSEの圧縮を確認した。root LICENSE欠落、manifestからLICENSE除外、配布LICENSE改変の3負例は出力作成前に拒否した。入力と既存成果物・導入済みSigmaの前後hashは全一致し、Sigma残存processは0。詳細は同folderの`results.json`、`release-build.log`、`installer-build.log`に保持する。
+
+この検査で正式配布物・タグ・公開リリースは作成していない。実証明書での署名・導入・削除は、利用者が製品版・証明書・試験環境を決めて配布作成を指示した時に行う。以下のLICENSE欠如と判断待ちは承認・実装前の履歴である。#3568と#3564/#2959の完了記録には、検証文書のcommitとremote一致も追記する。
+
 ## 現行：文書監査と配布通知の判断（#2959）
 
 操作説明・OS別結果・機能別制約・配布手順・ライセンスの出所・版管理表を照合した。#3560は`60ca464`、#3561は`86d8b76`でcommit/pushし、それぞれGitHub mainとの一致を確認した。#3563の機能別文書更新も、検証後にcommit/pushして結果を同タスクへ記録する。保存済みの実helpと現行CLIを照合し、16文書のローカルリンク93件は欠落なし。新しい試験・録音・ビルド・他OS接続は行っていない。
