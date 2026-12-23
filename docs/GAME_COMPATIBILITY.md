@@ -6,7 +6,7 @@
 
 D77再構築はサイズの増減とbundle保持に対応し、独立Python検査・全52試験が成功した。参照媒体2件・ROM5件と、読取専用再読込元の保存ファイルはSHA256不変。実キー・実聴取・ゲーム全体の互換性を確認した結果ではない。Wizardryのmaster判定#3308は未解決。詳細と証拠は[WRITE_TRACK_SPEC.md](WRITE_TRACK_SPEC.md)末尾。以下は実装前の調査履歴として読む。
 
-## Wizardry複製・Hydlide USER DISKの追加調査（2026-12-19）
+## 実装前の履歴：Wizardry複製・Hydlide USER DISKの追加調査（2026-12-19）
 
 ### Wizardry（#3280/#3295/#3296/#3308）
 
