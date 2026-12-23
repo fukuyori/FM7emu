@@ -1,5 +1,13 @@
 # 引継ぎ（2026-12-23）
 
+## 現行：Sigmaへスレッド別CPU時計を要望（#3590）
+
+レモンの「1」を#3584の案A・投稿承認として受領し、[Sigma Issue #13](https://github.com/fukuyori/ForthSigma/issues/13)へ承認済みの本文を投稿した。再取得した本文と保存本文の完全一致を確認。要望と決定は[記録](SIGMA_THREAD_CPU_CLOCK_REQUEST.md)、投稿・再取得の私有証拠は`build/thread-cpu-clock-issue-20261223/`へ保存した。
+
+次は#3591。Sigma側で語名・stack・単位・精度・対象thread・error・対応OSの契約が決まり、レモンが対応版を導入してから受入れを行う。小probeの成功後にPCM/state gateと600frame最大4runへ戻る。APIを推測で実装せず、Sigma本体build/installは代行しない。プロセス全体のCPUTIMEで目的を変更する案Bは採らない。#3548とFM7emu Issue #1は継続する。
+
+以下の#3584判断待ち・投稿前という記述は承認前の履歴として読む。
+
 ## 現行：LinuxのCPU時計ゲートで本計測を停止（#3577/#3578）
 
 レモンの「すすめて」により#3576の案Aを承認記録し、Linuxの導入済み0.15.7（10f27b3...）でCPU時計の事前検査を実行した。proc方式は約1ms更新、正式CPUTIMEはprocess全体のuser/system時間だった。実際の窓・音声を使う20frame検査ではSigma自身のtask数1/2/3とCLONE_THREAD2件を確認した。CPUTIMEに補助threadのCPUが混ざるため、主threadの待ちを分ける条件を満たさず、600frame×4runは開始していない。入力hash不変、検査後のSigma/pacat/sink input残存なし。[実測したゲートと制限](LINUX_FORTH_UNDERRUN.md)を参照。
