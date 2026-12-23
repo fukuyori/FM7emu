@@ -32,6 +32,7 @@ SignedUninstaller=no
 [Files]
 Source: "{#PayloadDir}\FM7emu.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\SDL3.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\INSTALL-NOTES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\build-manifest.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\src\disk-settings.tcl"; DestDir: "{app}\src"; Flags: ignoreversion

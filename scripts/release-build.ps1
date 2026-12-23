@@ -18,6 +18,9 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (-not $IsWindows) { throw 'This script builds the Windows x64 product only.' }
 $root = Split-Path -Parent $PSScriptRoot
+if (-not (Test-Path -LiteralPath (Join-Path $root 'LICENSE') -PathType Leaf)) {
+    throw 'FM7emu LICENSE must exist before building the distribution.'
+}
 $sigma = (Get-Command sigma -CommandType Application -ErrorAction Stop).Source
 $sigmaRoot = Split-Path -Parent $sigma
 $binary = [IO.BinaryReader]::new([IO.File]::OpenRead($sigma))
@@ -78,6 +81,7 @@ try {
     foreach ($name in @('cmarrin-6809-MIT.txt', 'PC8801emu-MIT.txt', 'ymfm-BSD-3-Clause.txt')) {
         Copy-Item -LiteralPath (Join-Path $root "licenses/$name") -Destination (Join-Path $target 'licenses')
     }
+    Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $target
     Copy-Item -LiteralPath (Join-Path $root 'installer/INSTALL-NOTES.txt') -Destination $target
     if ($Sign) { & (Join-Path $PSScriptRoot 'sign-artifact.ps1') -FilePath $productExecutable -TimestampServer $TimestampServer }
     # Validate the final bytes, including any Authenticode certificate appended

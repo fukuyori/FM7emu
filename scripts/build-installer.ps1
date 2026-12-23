@@ -23,7 +23,7 @@ $payload = (Resolve-Path -LiteralPath $PayloadDirectory).Path
 $manifestPath = Join-Path $payload 'build-manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 if ($manifest.version -ne $Version) { throw 'Version differs from the release payload manifest.' }
-$expected = @('FM7emu.exe', 'SDL3.dll', 'INSTALL-NOTES.txt', 'src/disk-settings.tcl', 'src/gamepad-settings.tcl',
+$expected = @('FM7emu.exe', 'SDL3.dll', 'LICENSE', 'INSTALL-NOTES.txt', 'src/disk-settings.tcl', 'src/gamepad-settings.tcl',
     'licenses/cmarrin-6809-MIT.txt', 'licenses/PC8801emu-MIT.txt', 'licenses/ymfm-BSD-3-Clause.txt',
     'licenses/Sigma/LICENSE', 'licenses/Sigma/SDL3-LICENSE.txt', 'licenses/Sigma/THIRD_PARTY_NOTICES.md')
 $actual = @($manifest.files | ForEach-Object { $_.path.Replace('\', '/') })
