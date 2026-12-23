@@ -39,10 +39,24 @@ queued/stop1各ABBA、計8runの`child.log`・受理PCM・録音rawを再解析�
 
 分析に使った24ファイルは前後hash一致。私有結果は`build/linux-underrun-3548-20261223/capture/results.json`、メインの独立照合は同folder上位の`main-cross-check.json`に保持する。解析scriptの初回は入力base pathの階層誤りで停止し、修正後に全assertと照合が成功した。原ログは変更していない。
 
-## 次の判断（#3576）
+## 承認された追加計測の方針（#3576）
 
 frame対応自体は600frame収録で得られた。次に必要なのは、処理区間の実行CPU時間と待機・スケジューリング時間を分ける記録である。
 
 推奨は、現在導入済みのLinux Sigmaを読み取りで固定し、現行Forthの私有コピーで短い対照を取る案A。計測方法と観測負荷の確認・準備に約20分、600frame×4runと解析に約20分を見込む。正式なCPU時計または既存のproc監視で必要な区間を分離できることを準備で確認し、できなければ実測前に方法を再提示する。runtimeが旧hashと異なる場合は別条件として記録し、旧5/18件の原因や解消を直接結論にしない。
 
-案Bは、追加計測を後日にして現在の証拠を保持する。#3576でA/BとLinux機を利用できる時期をレモンに確認し、回答後に準備・実測・解析へ分割する。計測は最大4runとし、再現しなくても自動で追加しない。OS・音量・queue閾値・CPU配置は変更せず、Sigmaのbuild/installも行わない。既存の音声利用があれば開始を見合わせる。
+案Bは、追加計測を後日にして現在の証拠を保持する。レモンから「すすめて」との回答を受領し、案Aを#3577の時計確認と#3578の診断準備へ分割した。計測は最大4runとし、再現しなくても自動で追加しない。OS・音量・queue閾値・CPU配置は変更せず、Sigmaのbuild/installも行わない。既存の音声利用があれば開始を見合わせる。
+
+## CPU時計の準備ゲート（#3577、2026-12-23）
+
+導入済みLinuxのSigma 0.15.7を確認した。SHA256は`10f27b3bab34c450ab40d484fc0a7183403a3b1c74e5a35e42158df59bbeb5c0`で、旧供給切れの実行体とは異なる。開始時にSigmaと既存sink inputはなかった。専用の私有コピーだけを使い、runtimeとinclude・source・ROMのhashを検査前後で照合した。
+
+`/proc/thread-self/schedstat`の第1列を、毎回OPEN/READ/CLOSEするprobeを実行した。1000回の読取りを6.494msで行い、CPU値は8種類、更新差は998,868〜1,000,306nsだった。読取りを壁時計で挟んだ時間は平均6.418µs、最大31µs。この取得方法の実効更新は約1msで、数µsのFLUSHやsub-msの残差を分ける用途には粗い。`sched_schedstats=0`だったため、第2列も待ち時間の根拠にはしない。
+
+導入済み辞書には正式な`CPUTIME`があった。[Sigma固定source](https://github.com/fukuyori/ForthSigma/blob/39e9fce3de4258941acc52a5192c0a3561351e26/src/main.zig#L309)ではLinuxの`getrusage(RUSAGE_SELF)`による**プロセス全体**のuser/system累積µsである。[語の実装](https://github.com/fukuyori/ForthSigma/blob/39e9fce3de4258941acc52a5192c0a3561351e26/src/core/words_system.zig#L238)はuser、systemの順にdoubleを返す。実機で1000回の読取り時間は平均0.819µs、最大24µs。20msのbusyではCPUが約19.97〜19.99ms、20ms sleepでは14〜22µs増加し、process時計としてbusy/sleepを区別できた。
+
+ただし、実際の窓・音声・同じ自作負荷を使った20frameの準備runで、Sigma本体のtask数は58回の観測で1/2/3、Sigma自身による`CLONE_THREAD`は2件だった。`strace -ff --seccomp-bpf`でclone/clone3/fork/vfork/execveだけを記録し、外部pacatのprocess生成とは区別した。したがってCPUTIMEを主スレッドの実行時間へ読み替えられず、wallとの差も主スレッドの待ち時間にはできない。このrunはスレッド条件の検査で、性能値や供給切れの発生率を評価する測定ではない。
+
+主スレッド分離のゲートを満たさなかったため、**600frame×4runは開始していない**。20frame runの終了は0、入力hashは全一致、Sigma/pacatとsink inputの残存はなかった。proc probeの初稿はトップレベルDOのcompile errorで停止し、定義内へ修正した第2版は終了0でbusy/sleep検査も成功した。初稿の失敗ログを保持する。
+
+私有証拠はWindowsの`build/linux-cpu-probe-20261223/`と、指定共有領域の`FM7emu/linux-cpu-probe-20261223-1010/`。`gate-summary.json`、`proc-clock-v2.log`、`cputime-clock.log`、`thread-gate-results.json`とtraceを保持する。
