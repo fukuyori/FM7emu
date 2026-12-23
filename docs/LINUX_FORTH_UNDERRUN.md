@@ -60,3 +60,11 @@ frame対応自体は600frame収録で得られた。次に必要なのは、処�
 主スレッド分離のゲートを満たさなかったため、**600frame×4runは開始していない**。20frame runの終了は0、入力hashは全一致、Sigma/pacatとsink inputの残存はなかった。proc probeの初稿はトップレベルDOのcompile errorで停止し、定義内へ修正した第2版は終了0でbusy/sleep検査も成功した。初稿の失敗ログを保持する。
 
 私有証拠はWindowsの`build/linux-cpu-probe-20261223/`と、指定共有領域の`FM7emu/linux-cpu-probe-20261223-1010/`。`gate-summary.json`、`proc-clock-v2.log`、`cputime-clock.log`、`thread-gate-results.json`とtraceを保持する。
+
+## 診断の成立判定と次の選択（#3578、#3584）
+
+ForthのみA/B/B/A、600frame×最大4runとし、A/Bに共通の壁時計・イベント記録を置き、BだけCPU時計を取得する設計を用意した。6境界の生時計値を有限配列へ保存し、counterは装置停止前にsnapshot、配列出力はdrain/close後に行う。AのCPU欄0は取得無効の印で、実測CPU0ではない。
+
+ただしCPU時計の対象・分解能ゲートが不成立だったため、PCM/状態の同値確認と600frame対照は開始していない。元の設計目的に合う時計を使うことになった場合、busy/sleep・別スレッド分離・取得負荷、装置なしの生成PCM/状態一致の順で準備を再開する。平均取得費用を機械的に差し引いたり、process CPUをthread CPUに置き換えたりしない。
+
+次の判断を#3584へ登録し、[Sigmaへの要望案](SIGMA_THREAD_CPU_CLOCK_REQUEST.md)を用意した。案Aは、呼出しスレッドのCPU時計APIをSigmaへ要望し、提供後の受入れを経て本来の計測を行う。これを推奨する。案Bは、既存CPUTIMEによるプロセス全体の傾向調査へ範囲を変更し、主スレッドの待ち原因は結論しない。レモンの選択・投稿指示を受けるまで、どちらの追加作業も始めない。

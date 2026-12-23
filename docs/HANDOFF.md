@@ -1,5 +1,11 @@
 # 引継ぎ（2026-12-23）
 
+## 現行：LinuxのCPU時計ゲートで本計測を停止（#3577/#3578）
+
+レモンの「すすめて」により#3576の案Aを承認記録し、Linuxの導入済み0.15.7（10f27b3...）でCPU時計の事前検査を実行した。proc方式は約1ms更新、正式CPUTIMEはprocess全体のuser/system時間だった。実際の窓・音声を使う20frame検査ではSigma自身のtask数1/2/3とCLONE_THREAD2件を確認した。CPUTIMEに補助threadのCPUが混ざるため、主threadの待ちを分ける条件を満たさず、600frame×4runは開始していない。入力hash不変、検査後のSigma/pacat/sink input残存なし。[実測したゲートと制限](LINUX_FORTH_UNDERRUN.md)を参照。
+
+次は#3584。呼出しthreadだけのCPU時計APIをSigmaへ要望する案Aを推奨し、[投稿前の要望本文案](SIGMA_THREAD_CPU_CLOCK_REQUEST.md)を用意した。案Bは既存CPUTIMEによるprocess全体の傾向調査へ変更し、主threadの待ち原因を結論しない方法。レモンに選択・投稿指示を確認する。Sigma本体build/installは代行しない。#3548とIssue #1は継続する。
+
 ## 現行：Linux供給切れの既存ログを対応付け（#3548）
 
 #3571で長時間4run・72,000行を照合した。長時間のgap5/18は最終集計のみで、発生frameは保存されていない。一方、#3572では600frame収録の失敗3run・全14eventをframe時間へ対応付け、4800標本の無音補充後の録音ずれを左右で照合した。WRITE自体は13〜14µs、供給間隔とCPU/GEN＋前frameSHOW/PACEの差は5〜11µs。各区間の壁時間を実行CPU時間と待機に分ける記録がないため、単独原因はまだ決められない。[調査結果と次の判断](LINUX_FORTH_UNDERRUN.md)を参照。
