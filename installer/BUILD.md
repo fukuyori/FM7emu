@@ -29,8 +29,13 @@ both version strings and executes `FM7emu.exe --help`; it does not boot a ROM.
 unsigned base PE. It preserves all dictionary image bytes and writes the adjusted
 SAVESYS footer after resource editing. The original SAVESYS file and installed
 Sigma remain unchanged. Compiler sources/logs stay in `build/release-work/`, outside
-the distribution payload. The payload manifest records all eleven allowed files
+the distribution payload. The payload manifest records all twelve allowed files
 and their SHA256 values; the installer verifies the exact list, hashes and PE version.
+
+The repository-root `LICENSE` is the FM7emu MIT license, with
+`Copyright (c) 2026 fukuyori`, and is copied to the payload root. The notices in
+`licenses/` retain the separate terms and copyright notices for the imported code
+and bundled Sigma/SDL runtime. Both sets of notices are required in the payload.
 
 ROMs, games, disk/tape files, private logs, tests, source snapshots and arbitrary
 repository files are excluded by the installer file allowlist. The two Tcl UI
@@ -76,7 +81,9 @@ help, both backends reaching Ready for 180 frames after version-resource editing
 and unsigned Inno compilation succeeded. Dictionary bytes before/after resource
 editing were compared exactly. See [product validation](../docs/NATIVE_AUDIO_PRODUCT_RESULTS.md)
 for the fixed runtime hashes and final evidence. These are saved validation
-results; the 2026-12-23 documentation audit did not build another package.
+results for the earlier eleven-file payload; they predate the addition of the
+FM7emu `LICENSE`. The LICENSE addition requires its own script validation; see
+the current [handoff](../docs/HANDOFF.md) for that result.
 
 Actual certificate signing, installation and uninstallation have not yet been
 exercised. When the user requests a distribution build and installation, use

@@ -110,4 +110,4 @@ ROMがない環境では、それを必要とする試験をスキップする�
 
 手元のROMと7032 Alternative ROMsで起動とBASICの実行、画像出力を確認した。窓の作成・120フレームの実行・終了も確認した。2026-12-16に利用者が実キーによるPRINT、GRAPH・カナ、BREAK、リセット、終了を確認し、全項目OKと報告した。キー配置・長押し・操作要求は入力状態を再現した自動試験でも確認している。
 
-ROMやゲームは同梱せず、Gitにも登録しない。CPU・音源・D88パーサーの移植元の表示とライセンスは `licenses/` と各ソース、調査の根拠と残っている制約は [docs/SOURCES.md](docs/SOURCES.md) を参照。
+FM7emu本体は[MIT License](LICENSE)（Copyright (c) 2026 fukuyori）。配布物にも本体の`LICENSE`を同梱する。ROMやゲームは同梱せず、Gitにも登録しない。CPU・音源・D88パーサーの移植元の表示とライセンスは `licenses/` と各ソース、調査の根拠と残っている制約は [docs/SOURCES.md](docs/SOURCES.md) を参照。

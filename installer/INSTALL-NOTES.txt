@@ -20,6 +20,9 @@ and is not removed by the uninstaller.
 For example, replace these paths with your own files:
   .\FM7emu.exe --roms "D:\FM7\roms" --disk0 "D:\FM7\system.d77" --fm-engine native
 
-Copyright and third-party license notices are in licenses/. The bundled runtime
+FM7emu is distributed under the MIT License in LICENSE beside the executable:
+Copyright (c) 2026 fukuyori.
+
+Third-party license notices are in licenses/. The bundled runtime
 keeps its original Sigma, SDL and third-party notices. The application source
 and its notices are available at https://github.com/fukuyori/FM7emu .
