@@ -1,5 +1,11 @@
 # 引継ぎ（2026-12-23）
 
+## 現行：Linux実キー・表示・聴取を確認（#3284）
+
+レモンの実操作で、BASIC計算、GRAPH/カナ、BEEP/PLAYの聴取、BREAK、reset、focus復帰、F12終了を確認した。[実操作と記録照合](LINUX_MANUAL_VALIDATION.md)へ受領結果を記録。イベント353件/超過0、固定205ファイルhash・sink/音量/mute前後一致、最終PNGとconsoleの7/Ready、Sigma/pacat/sink input残存0を照合した。起動親を保持しなかった今回のOS数値終了コードは回収できず、ログと資源回収の確認範囲を明記した。次の起動は親を保持して終了コードを保存する。
+
+次は#3285のLinux設定画面（選択・取消・媒体交換・CPU再開）、その後#3286の試験用コピーでの保存・再読込。物理キー確認を自動試験の成功で代用せず、#3548の長時間供給切れを解決扱いにしない。以下のLinux実操作がこれからという記述は履歴として読む。
+
 ## 現行：Sigmaへスレッド別CPU時計を要望（#3590）
 
 レモンの「1」を#3584の案A・投稿承認として受領し、[Sigma Issue #13](https://github.com/fukuyori/ForthSigma/issues/13)へ承認済みの本文を投稿した。再取得した本文と保存本文の完全一致を確認。要望と決定は[記録](SIGMA_THREAD_CPU_CLOCK_REQUEST.md)、投稿・再取得の私有証拠は`build/thread-cpu-clock-issue-20261223/`へ保存した。
