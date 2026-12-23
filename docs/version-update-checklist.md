@@ -6,6 +6,8 @@
 |---|---|
 | `README.md` | 必要なSigma版、起動方法、製品として提供する機能の説明を確認する |
 | `docs/SIGMA_NATIVE_AUDIO_PLAN.md` | native採用方式と必要APIを採用後の実装に合わせる |
+| `docs/NATIVE_AUDIO_SELECTION.md`、`docs/NATIVE_AUDIO_PRODUCT_RESULTS.md`、`docs/PLATFORM_TESTS.md` | 製品の起動条件とOS別の結果・検査範囲を揃える。必要APIの有無を版番号だけで判定しない |
+| `docs/SOURCES.md`、`docs/THIRD_PARTY_NOTICES.md`、`licenses/` | 移植元・同梱runtime・native音源の出所と通知を確認する。通知を削除せず、配布scriptの明示リストとの一致を確認する |
 | `docs/HANDOFF.md` | 採用・検証結果と実際のcommitを引き継ぐ |
 | `src/player.fs`、`src/product-entry.fs` | 選択引数・実help・単体実行体の入口を確認する。音源の既定はForth |
 | `scripts/release-build.ps1` | 必須の`-Version`をPE情報・manifest・出力名に渡す。PATH上Sigmaを使用し、その版とhashを記録する |
@@ -14,5 +16,7 @@
 | `scripts/sign-artifact.ps1` | CODESIGN_CERT、SHA256、任意のtimestamp指定、署名検証を確認する。署名後のアプリ起動検査も通す |
 | `installer/BUILD.md`、`installer/INSTALL-NOTES.txt`、`docs/NATIVE_AUDIO_SELECTION.md` | 実際の配置・起動条件・署名手順・対応範囲を揃える。ROM・ゲーム・私有データを同梱しない |
 | タグ・リリース説明 | 別途指示を受けた時だけ作成し、実際のGit・build状態を確認する |
+
+生成物の`build-manifest.json`（version、Sigma版・hash、signed、同梱11ファイルのhash）、`FM7emu.exe`とsetupのFileVersion/ProductVersionは、同じ`-Version`で生成して照合する。これらは生成対象であり手編集しない。出力先は既存成果物を上書きしない新しいディレクトリを指定する。
 
 検証文書内の過去のSigma版・SHA256は測定条件なので、新しい版へ一括置換しない。ROM・ゲーム・私有収録データは配布対象に含めない。

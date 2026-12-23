@@ -6,6 +6,14 @@
 
 音源中核は許可されたPC8801emuのForth版を移植した。由来・固定版・通知は[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。接続・自動試験と実機音色比較の範囲を[FM_SOUND.md](FM_SOUND.md)で区別する。
 
+## native選択式と配布時の通知（2026-12-23照合）
+
+Forth音源を既定とし、`--fm-engine native`ではSigmaが提供するYM2203 APIを使用する。FM7emuへSigma本体やC++版ymfmのソースを取り込む方式ではない。必要APIと既知互換差は[音源の選択](NATIVE_AUDIO_SELECTION.md)、3OSの最終結果は[製品検査](NATIVE_AUDIO_PRODUCT_RESULTS.md)を参照する。実機音色・物理スピーカー・A/V同期との一致を、このデジタル出力検査から断定しない。
+
+Windows配布scriptは、アプリとSDL3.dll、2つのTcl資源、導入説明、次の通知を明示した11ファイルと生成manifestに限定して同梱する。`licenses/cmarrin-6809-MIT.txt`、`PC8801emu-MIT.txt`、`ymfm-BSD-3-Clause.txt`は本リポジトリから、`licenses/Sigma/LICENSE`、`SDL3-LICENSE.txt`、`THIRD_PARTY_NOTICES.md`は使用するSigmaの導入先から複製する。Sigma側の通知は同梱runtimeの出所を示すもので、FM7emu独自部分のライセンス文書の代わりとは扱わない。
+
+ROM・ゲーム・媒体、GPLのCPU検証資料とアセンブラー、NAudioによる私有収録診断は製品payloadに含めない。Tcl/Tk本体も同梱せず、導入はSigmaの案内に従う。配布条件と署名手順は[配布手順](../installer/BUILD.md)を参照する。
+
 ## 一次資料
 
 [SS] 富士通『FM-7 ユーザーズマニュアル システム仕様』(1982 年 10 月)のスキャン。 https://archive.org/details/FM7SystemSpecifications

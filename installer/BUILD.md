@@ -15,7 +15,10 @@ release output defaults to `build/release/FM7emu-X.Y.Z-win-x64`, and installers 
 `build/installers/FM7emu-X.Y.Z`. Both must be new directories. Failed builds leave
 their evidence for inspection and do not delete an earlier build.
 
-The release script compiles `src/product-entry.fs` with a fresh PATH Sigma. That
+The release script compiles `src/product-entry.fs` with a fresh PATH Sigma. Native
+audio requires the YMFM APIs provided by the accepted Sigma 0.15.7 builds; a
+version string alone does not establish API availability. Forth remains the
+default, and `--fm-engine native` selects the native backend at startup. That
 entry must register its completed colon definition with `APP-ENTRY!` without
 starting the emulator during compilation. Its default and optional native backend
 are contained in the same SAVESYS image. The script checks registration, generates
@@ -68,6 +71,16 @@ Contracts checked during implementation:
   SIGEND01, image length and base length.
 
 The validation used explicit test version `0.0.0`, not a selected product version.
-Unsigned SAVESYS generation, PE version inspection, executable help and unsigned
-Inno compilation succeeded. Dictionary bytes before/after resource editing were
-compared exactly. Installation, uninstallation and actual signing were not run.
+After the IRQ fix, unsigned SAVESYS generation, PE version inspection, executable
+help, both backends reaching Ready for 180 frames after version-resource editing,
+and unsigned Inno compilation succeeded. Dictionary bytes before/after resource
+editing were compared exactly. See [product validation](../docs/NATIVE_AUDIO_PRODUCT_RESULTS.md)
+for the fixed runtime hashes and final evidence. These are saved validation
+results; the 2026-12-23 documentation audit did not build another package.
+
+Actual certificate signing, installation and uninstallation have not yet been
+exercised. When the user requests a distribution build and installation, use
+`-Sign` and the chosen `CODESIGN_CERT`, verify the signed executable's help and
+both audio selections, then install and uninstall the signed setup in the
+selected test environment. The product version, signing certificate and target
+environment must be chosen before that work begins.

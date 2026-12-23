@@ -3,6 +3,10 @@ FM7emu
 ROMs, disks, tapes and games are not included. Supply your own lawfully obtained
 files. Use FM7emu.exe --help for the current command-line options.
 
+Forth audio is the default. Use --fm-engine native to select the native YMFM
+backend included in a compatible build, or --fm-engine forth to select Forth
+explicitly. --fm and --no-fm separately control whether the FM card is present.
+
 The executable contains the compiled Forth program and Sigma runtime. SDL3.dll
 and the two src/*.tcl UI resources must remain beside the executable as supplied.
 The settings UI also needs a Tcl/Tk runtime discoverable by Sigma (SIGMA_WISH or
@@ -12,6 +16,9 @@ The Start menu shortcut sets the working directory to the installation folder.
 When launching from a terminal, use that folder as the working directory and
 supply an explicit ROM directory and media paths. User data is not installed
 and is not removed by the uninstaller.
+
+For example, replace these paths with your own files:
+  .\FM7emu.exe --roms "D:\FM7\roms" --disk0 "D:\FM7\system.d77" --fm-engine native
 
 Copyright and third-party license notices are in licenses/. The bundled runtime
 keeps its original Sigma, SDL and third-party notices. The application source
