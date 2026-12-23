@@ -1,5 +1,15 @@
 # Sigma FM-7 開発計画
 
+## 現在の実装と残作業（2026-12-23、#2959）
+
+製品はForth音源を既定とし、必要APIを備えたSigma 0.15.7では`--fm-engine native`で切り替える。IRQ接続修正後の製品検査は3OSそれぞれ全54試験が成功した。source/保存実行体の両方式起動、保存native CPU IRQ、Windows製品入口の最終録音も成功した。条件と証拠は[製品検査結果](NATIVE_AUDIO_PRODUCT_RESULTS.md)、操作と制約は[音源の選択](NATIVE_AUDIO_SELECTION.md)を参照。過去の長時間性能値を今回の実行体へ流用しない。
+
+標準2D WRITE TRACKとD77保存・再読込は実装済み（#3344〜#3347）。テンキーとゲームパッドは#2957、Windows入力・高DPIは#2952、カード有効/無効の聴取は#3039で完了記録がある。配布scriptは#2960/#2961で実装・動作確認を記録し、製品版は利用者が`-Version`で指定する。`0.0.0`は検証専用である。
+
+段階6全体は完了していない。Linux Forth供給切れは#3548、実機の利用環境と測定範囲の判断は#2967、追加の仕様照合は#3018/#3025〜#3027へ分けている。Linux/macOSのBASIC実キー・表示・音声と媒体操作は#3284〜#3289で扱い、保存起動や自動検査の成功と区別する。ゲーム固有の調査は#2958配下の既存項目で扱う。現在の状態はtqueを正とし、下記の過去の「次は」や試験数を現行結果へ読み替えない。
+
+以下は2026-12-18までの計画・実装経過と当初設計である。現在の起動・導入方法は[README](../README.md)、[OS別結果](PLATFORM_TESTS.md)、[配布手順](../installer/BUILD.md)を優先する。
+
 ## PCゲームパッド対応（2026-12-18、#3085～#3087）
 
 #3076でレモンが案1を選び、Ctrl＋F1→「ゲームパッド設定…」から機器を選んでボタン1/2を押して登録する方式を実装した。2端子、保存・復元、切断時の解除、登録取消しに対応する。3OS各43ファイル3525項目合格、スキップなし。実API・ウィンドウ確認9項目と既存テンキーの実ウィンドウ9項目も各OSで合格。実APIの機器数はWindows1、Linux0、macOS0、APIエラーは各0。物理押下の結果ではなく、実操作は#3090へ登録した。詳細[GAMEPAD.md](GAMEPAD.md)、証拠は私有共有先FM7emu/gamepad-3085。
@@ -92,13 +102,16 @@ src/shared.fs           共有 RAM(メイン $FC80-$FCFF = サブ $D380-$D3FF)�
 src/video.fs            640×200 の 8 色、VRAM オフセット、表示の描画
 src/keyboard.fs         キーボード(キーコードと割り込み)
 src/psg.fs, src/beep.fs PSG と BEEP
+src/fm-engine.fs        Forth/native音源の選択、native adapter/mixer
 src/fdc.fs, src/d88.fs  MB8877 と D77 / D88
+src/fdc-write-track.fs 標準2D WRITE TRACK
 src/timer.fs            タイマー割り込み
 src/machine.fs          電源投入、リセット、2 個の CPU の交互実行、1 フレームの実行
 src/player.fs           窓、キー入力、音声出力、速度調整、コマンドライン
 tests/                  ヘッドレス試験
-scripts/                test.ps1、build-release.ps1、build-installer.ps1(-Sign)、sign.ps1
-installer/fm7.iss       Inno Setup
+src/product-entry.fs    SAVESYS製品入口
+scripts/                test.ps1、release-build.ps1、build-installer.ps1(-Sign)、sign-artifact.ps1
+installer/FM7emu.iss    Inno Setup
 docs/                   本計画、資料とライセンス、version-update-checklist.md
 ```
 

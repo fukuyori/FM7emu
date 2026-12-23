@@ -4,7 +4,7 @@ FM音声の速度改善と検証結果は[FM_PERFORMANCE.md](docs/FM_PERFORMANCE
 
 FM音源は従来のForth版が既定。YMFM対応Sigma 0.15.7では`--fm-engine native`でnative版を選べる。方式の違いと保存起動・終了処理は[音源の選択](docs/NATIVE_AUDIO_SELECTION.md)を参照。`--fm-engine forth`で明示的に従来版を選べる。
 
-FORTH/Σ 0.15.3 全部入り版で動かすFM-7エミュレーター。BASIC、映像、キー入力、タイマー、PSG・BEEP、FM音源カード（YM2203のFM・独立SSG）、音声出力、2Dディスクの読み書き、T77テープの読込を実装した。F-BASIC V3.0L10で起動・FILES・LOAD・SAVEを確認した。利用者が既存音源の出力を確認済み。FM確認音は、単音が小さく、和音の音量はよく、歪みなしとの聴取結果を得た。
+FORTH/Σで動かすFM-7エミュレーター。現行の製品接続はSigma 0.15.7でWindows・Linux・macOSを検査した。BASIC、映像、キー入力、タイマー、PSG・BEEP、FM音源カード（YM2203のFM・独立SSG）、音声出力、2Dディスクの読み書き、T77テープの読込を実装した。F-BASIC V3.0L10で起動・FILES・LOAD・SAVEを確認した。利用者が既存音源の出力を確認済み。FM確認音は、単音が小さく、和音の音量はよく、歪みなしとの聴取結果を得た。
 
 ## 起動
 
@@ -80,7 +80,7 @@ T77とZIP内のT77を読み取り専用で再生できる。Ctrl＋F1の「テ�
 
 高速読込は既定で有効。テープ入力を読んでいる間は待ち時間と描画を減らし、PCが処理できる速度で進める。加速中は消音し、読込停止後は通常速度と音声へ戻る。Ctrl＋F1の「高速読込」で切り替えられる。従来速度で起動する場合は`--tape-realtime`、明示的に有効にする場合は`--tape-fast`を指定する。実測値と測定条件は[TAPES.md](docs/TAPES.md)を参照。
 
-設定画面とファイル選択はSigma標準のTcl/Tk連携とttkを使い、PowerShellやWindows Formsには依存しない。Tcl/Tkの実行環境が必要。Sigmaの `TCL-PROGRAM`／`SIGMA_WISH` の設定またはPATHから起動する。WindowsはTcl/Tk 8.6.18、Linuxは8.6.17、macOSはHomebrew 9.1.0で設定画面の自動試験を確認した。Linux/macOSでは窓の起動終了も確認した。macOSのSigma 0.15.3 PKGは共通ライブラリの別途指定が必要だったため、[検証結果と配布物の問題](docs/PLATFORM_TESTS.md)を参照。各OSの実キー操作・見た目・聴取は引き続き検証する。
+設定画面とファイル選択はSigma標準のTcl/Tk連携とttkを使い、PowerShellやWindows Formsには依存しない。Tcl/Tkの実行環境は利用するSigma版の導入案内に従って用意し、Sigmaの `TCL-PROGRAM`／`SIGMA_WISH` の設定またはPATHから起動する。WindowsはTcl/Tk 8.6.18、Linuxは8.6.17、macOSはHomebrew 9.1.0で設定画面の自動試験を確認した。現行Sigma 0.15.7では3OSそれぞれ全54試験と両音源のソース・保存起動が成功した。旧macOS 0.15.3 PKGのinclude問題は0.15.5で解消を確認しており、旧版用の回避策を現行導入の必須手順にはしない。[OS別検証結果](docs/PLATFORM_TESTS.md)で、これらの自動検証と実キー・見た目・聴取の記録を区別している。
 
 設定中はエミュレーターを一時停止する。「取り出す」は未保存分を保存して取り外す。「設定画面を閉じる」かEscで戻る。画面の高さが足りない場合、ドライブ・テープの欄を縦スクロールでき、下部の閉じるボタンは表示されたままになる。Tabで移動した項目も自動で表示する。起動後に初めてディスクを入れた場合はCtrl＋F11で再起動する。設定画面にリセットボタンは置かない。
 
