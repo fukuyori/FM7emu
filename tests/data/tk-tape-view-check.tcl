@@ -53,5 +53,63 @@ foreach action {choose eject rewind} {
 }
 ::fm7ui::tape_check {[winfo y .fm7disk.footer.close] + [winfo height .fm7disk.footer.close] <= [winfo height .fm7disk.footer]}
 ::fm7ui::tape_check {[winfo y .fm7disk.footer] + [winfo height .fm7disk.footer] <= [winfo height .fm7disk]}
+# Give the withdrawn entry a real width for horizontal-view checks.
+set entry .fm7disk.body.canvas.content.tape.path
+set savedGrid [grid info $entry]
+grid forget $entry
+place $entry -x 0 -y 0 -width [winfo pixels $entry 240p] -height [winfo reqheight $entry]
+try {
+    update idletasks
+    ::fm7ui::tape_check {[winfo width $entry] > 1 && [$entry cget -justify] eq "right"}
+    ::fm7ui::set_tape 1 {短い.t77} {}
+    update idletasks
+    ::fm7ui::tape_check {[$entry get] eq {短い.t77} && [$entry xview] eq {0.0 1.0}}
+    set longTape "C:/[string repeat {日本語の長いフォルダー/[x] ' /} 20]末尾のテープ.zip"
+    ::fm7ui::set_tape 1 $longTape {first.t77}
+    update idletasks
+    ::fm7ui::tape_check {[$entry get] eq $longTape && [lindex [$entry xview] 0] > 0 && [lindex [$entry xview] 1] == 1}
+    $entry xview moveto 0
+    ::fm7ui::set_tape 1 $longTape {second.t77}
+    update idletasks
+    ::fm7ui::tape_check {[lindex [$entry xview] 0] == 0 && $::fm7ui::tapeMember eq {ZIP内: second.t77}}
+    ::fm7ui::set_tape_fast 1
+    update idletasks
+    ::fm7ui::tape_check {[lindex [$entry xview] 0] == 0}
+    ::fm7ui::show_path_tail $entry "${longTape}.古いパス"
+    ::fm7ui::tape_check {[lindex [$entry xview] 0] == 0}
+    set replacement "${longTape}.交換後.t77"
+    ::fm7ui::set_tape 1 $replacement {}
+    update idletasks
+    ::fm7ui::tape_check {[$entry get] eq $replacement && [lindex [$entry xview] 0] > 0 && [lindex [$entry xview] 1] == 1}
+    ::fm7ui::set_tape 0 {} {}
+    update idletasks
+    ::fm7ui::tape_check {[$entry get] eq {} && [$entry xview] eq {0.0 1.0}}
+} finally {
+    place forget $entry
+    grid $entry {*}$savedGrid
+}
+::fm7ui::set_tape 1 $longTape {first.t77}
+update idletasks
+$entry xview moveto 0
+::fm7ui::show
+update
+::fm7ui::tape_check {[lindex [$entry xview] 0] > 0 && [lindex [$entry xview] 1] == 1}
+::fm7ui::hide
+# A pending tape view must tolerate destruction and updates before recreation.
+set ::fm7ui::tapeBackgroundErrors {}
+set hadBgerror [expr {[llength [info commands ::bgerror]] != 0}]
+if {$hadBgerror} {rename ::bgerror ::fm7ui::saved_tape_bgerror}
+proc ::bgerror {message} {lappend ::fm7ui::tapeBackgroundErrors $message}
+try {
+    ::fm7ui::set_tape 1 $replacement {}
+    destroy .fm7disk
+    set destroyedUpdate [catch {::fm7ui::set_tape 0 {} {}}]
+    update idletasks
+} finally {
+    rename ::bgerror {}
+    if {$hadBgerror} {rename ::fm7ui::saved_tape_bgerror ::bgerror}
+    ::fm7ui::create 0
+}
+::fm7ui::tape_check {$destroyedUpdate == 0 && $::fm7ui::tapeBackgroundErrors eq {}}
 set ::fm7ui::eventCommand $savedCommand
 set result "tape-view-checks $::fm7ui::tapeChecks"

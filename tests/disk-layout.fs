@@ -8,7 +8,7 @@ ALSO GRAPHICS ALSO EXTENSION ALSO FM7 DEFINITIONS
  ELSE TRUE THEN ;
 DL-TRY-INIT [IF]
  T{ S" source -encoding utf-8 tests/data/tk-disk-layout-check.tcl" TCL-EVAL
-  S" layout-checks 13" COMPARE -> 0 }T
+  S" layout-checks 20" COMPARE -> 0 }T
  DISK-TK-CLEANUP
 [THEN]
 CHECK-DONE

@@ -35,6 +35,35 @@ try {
     focus -force .fm7disk.body.canvas.content.drives.d0.actions.choose
     update
     ::fm7ui::layout_check {[::fm7ui::layout_visible .fm7disk.body.canvas.content.drives.d0.actions.choose]}
+    set mediaPosition [list [winfo rootx .fm7disk] [winfo rooty .fm7disk]]
+    set ::layoutPositionRequests {}
+    rename wm ::layout_original_wm
+    proc wm {operation args} {
+        if {$operation eq "geometry" && [llength $args] == 2 &&
+            [regexp {[+-][0-9]+[+-][0-9]+$} [lindex $args 1]]} {
+            lappend ::layoutPositionRequests $args
+        }
+        tailcall ::layout_original_wm $operation {*}$args
+    }
+    try {
+    foreach {drive inserted writable path} {
+        0 1 0 {C:/日本語/操作確認A.d77}
+        0 1 0 {C:/日本語/操作確認B.d77}
+        1 1 0 {C:/日本語/操作確認A.d77}
+        0 1 1 {C:/日本語/操作確認B.d77}
+        0 0 0 {}
+        1 0 0 {}
+    } {
+        ::fm7ui::set_drive $drive $inserted $writable SYSTEM $path {SYSTEM USER} 0
+        update
+        set currentPosition [list [winfo rootx .fm7disk] [winfo rooty .fm7disk]]
+        ::fm7ui::layout_check {$currentPosition eq $mediaPosition}
+    }
+    ::fm7ui::layout_check {$::layoutPositionRequests eq {}}
+    } finally {
+        rename wm {}
+        rename ::layout_original_wm wm
+    }
     ::fm7ui::set_recovery 1 1 0
     ::fm7ui::show_error 0 [string repeat "保存エラーの詳細\n" 12]
     update

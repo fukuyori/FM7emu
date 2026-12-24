@@ -57,6 +57,58 @@ set ::fm7ui::confirmCommand ::fm7ui::yes
 ::fm7ui::hide
 ::fm7ui::set_recovery 0 0 0
 ::fm7ui::check {[.fm7disk.body.canvas.content.drives.d0.actions.choose instate !disabled] && [winfo manager .fm7disk.body.canvas.content.drives.d0.rescue] eq ""}
+# Give the actual entries a usable width while their toplevel stays withdrawn.
+# This avoids relying on a window manager's layout of an unmapped window.
+foreach d {0 1} {
+    set entry .fm7disk.body.canvas.content.drives.d$d.path
+    set savedGrid [grid info $entry]
+    grid forget $entry
+    place $entry -x 0 -y 0 -width [winfo pixels $entry 240p] -height [winfo reqheight $entry]
+    try {
+        update idletasks
+        ::fm7ui::check {[winfo width $entry] > 1 && [$entry cget -justify] eq "right"}
+        ::fm7ui::set_drive $d 1 0 SYSTEM {短い.d77} {SYSTEM USER} 0
+        update idletasks
+        ::fm7ui::check {[$entry get] eq {短い.d77} && [lindex [$entry xview] 0] == 0 && [lindex [$entry xview] 1] == 1}
+        set longPath "C:/[string repeat {日本語の長いフォルダー/[x] ' /} 20]ドライブ${d}の末尾.d77"
+        ::fm7ui::set_drive $d 1 0 SYSTEM $longPath {SYSTEM USER} 0
+        update idletasks
+        ::fm7ui::check {[$entry get] eq $longPath}
+        ::fm7ui::check {[lindex [$entry xview] 0] > 0 && [lindex [$entry xview] 1] == 1}
+        $entry xview moveto 0
+        ::fm7ui::check {[lindex [$entry xview] 0] == 0}
+        ::fm7ui::set_drive $d 1 1 USER $longPath {SYSTEM USER} 1
+        update idletasks
+        ::fm7ui::check {[$entry get] eq $longPath && [lindex [$entry xview] 0] == 0}
+        set replacement "${longPath}.別のファイル.d77"
+        ::fm7ui::set_drive $d 1 0 SYSTEM $replacement {SYSTEM USER} 0
+        update idletasks
+        ::fm7ui::check {[$entry get] eq $replacement && [lindex [$entry xview] 0] > 0 && [lindex [$entry xview] 1] == 1}
+        ::fm7ui::set_drive $d 0 0 {} {} {} 0
+        update idletasks
+        ::fm7ui::check {[$entry get] eq {} && [lindex [$entry xview] 0] == 0 && [lindex [$entry xview] 1] == 1}
+    } finally {
+        place forget $entry
+        grid $entry {*}$savedGrid
+    }
+}
+::fm7ui::check {![winfo viewable .fm7disk]}
+# A queued initial view must tolerate its entry being destroyed before idle.
+set ::fm7ui::viewBackgroundErrors {}
+set hadBgerror [expr {[llength [info commands ::bgerror]] != 0}]
+if {$hadBgerror} {rename ::bgerror ::fm7ui::saved_view_bgerror}
+proc ::bgerror {message} {lappend ::fm7ui::viewBackgroundErrors $message}
+try {
+    ::fm7ui::set_drive 0 1 0 SYSTEM $longPath {SYSTEM USER} 0
+    destroy .fm7disk
+    set idleResult [catch {update idletasks} idleMessage]
+} finally {
+    rename ::bgerror {}
+    if {$hadBgerror} {rename ::fm7ui::saved_view_bgerror ::bgerror}
+    ::fm7ui::set_drive 0 0 0 {} {} {} 0
+    ::fm7ui::create 0
+}
+::fm7ui::check {$idleResult == 0 && $::fm7ui::viewBackgroundErrors eq {}}
 set ::fm7ui::eventCommand sigma_event
 set ::fm7ui::directoryDialogCommand tk_chooseDirectory
 set ::fm7ui::confirmCommand tk_messageBox

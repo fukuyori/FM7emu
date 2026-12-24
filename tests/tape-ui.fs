@@ -21,7 +21,7 @@ VARIABLE TUI-ARCHIVE
  TAPE-BUFFER @ TAPE-LENGTH @ S" second.T77" TUI-ARCHIVE @ ZIP-ADD THROW
  TUI-ARCHIVE @ ZIP-CLOSE THROW ;
 TUI-TRY [IF]
- T{ S" source -encoding utf-8 tests/data/tk-tape-view-check.tcl" TCL-EVAL S" tape-view-checks 22" COMPARE -> 0 }T
+ T{ S" source -encoding utf-8 tests/data/tk-tape-view-check.tcl" TCL-EVAL S" tape-view-checks 32" COMPARE -> 0 }T
  TUI-FIXTURE TUI-INSERT
  T{ PLAYER-TAPE-FAST @ -> TRUE }T
  S" tapefast 0" DISK-TK-ACCEPT

@@ -29,7 +29,7 @@ CREATE UI-FIXTURE 1920 ALLOT
  ELSE TRUE THEN ;
 UI-TRY-INIT [IF]
  T{ S" source -encoding utf-8 tests/data/tk-production-view-check.tcl" TCL-EVAL
-  S" view-checks 21" COMPARE -> 0 }T
+  S" view-checks 39" COMPARE -> 0 }T
  DISK-TK-INIT UI-FIXTURE! UI-REQUEST-INSERT
  T{ 0 DISK-INSERTED? -> FALSE }T
  DISK-TK-POLL

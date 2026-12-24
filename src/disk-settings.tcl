@@ -36,6 +36,16 @@ proc ::fm7ui::emit {args} {
     {*}$eventCommand [list {*}$args]
 }
 
+# Set the initial view after Tk has laid out the entry, without applying stale paths.
+proc ::fm7ui::show_path_tail {widget expectedPath} {
+    if {![winfo exists $widget] || [$widget get] ne $expectedPath} {return}
+    $widget xview moveto 1.0
+}
+
+proc ::fm7ui::schedule_path_tail {widget} {
+    after idle [list ::fm7ui::show_path_tail $widget [$widget get]]
+}
+
 proc ::fm7ui::render {drive} {
     variable recovery
     variable dirty
@@ -53,13 +63,15 @@ proc ::fm7ui::render {drive} {
     if {$inserted} {
         set mode [expr {$checked($drive) ? "書き込み可" : "読み取り専用"}]
         $c.status configure -text "挿入済み · $mode"
-        set path($drive) [dict get $s path]
+        set newPath [dict get $s path]
         $c.actions.choose configure -text "別のディスクに交換…"
     } else {
         $c.status configure -text "未挿入"
-        set path($drive) {}
+        set newPath {}
         $c.actions.choose configure -text "ディスクを選んで挿入…"
     }
+    set pathChanged [expr {$path($drive) ne $newPath}]
+    if {$pathChanged} {set path($drive) $newPath}
     if {$busy} {$c.status configure -text "処理中…"}
     if {$inserted && [dict get $s archive]} {
         $c.member configure -text "ZIP内: [dict get $s member]"
@@ -84,6 +96,7 @@ proc ::fm7ui::render {drive} {
         foreach w {save discard} {$c.rescue.$w state [expr {$busy ? "disabled" : "!disabled"}]}
     } else {grid remove $c.rescue}
     schedule_fit
+    if {$pathChanged} {schedule_path_tail $c.path}
 }
 
 # Keep the header and footer visible; only media controls scroll on short screens.
@@ -111,7 +124,7 @@ proc ::fm7ui::fit_minimum {} {
     wm geometry $window [format %dx%d \
         [expr {max([winfo reqwidth $window], [winfo width $window])}] \
         [expr {min($limit, max($height, [winfo height $window]))}]]
-    if {[winfo ismapped $window]} {place_visible}
+    # Media updates keep the user's position. Placement is handled when shown.
 }
 
 proc ::fm7ui::body_width {width} {
@@ -469,7 +482,7 @@ proc ::fm7ui::create {{visible 0}} {
         set c $window.body.canvas.content.drives.d$d
         ttk::labelframe $c -text " ドライブ$d " -padding {14p 10p}
         ttk::label $c.status -text "未挿入"
-        ttk::entry $c.path -state readonly -textvariable ::fm7ui::path($d) -width 54
+        ttk::entry $c.path -state readonly -textvariable ::fm7ui::path($d) -width 54 -justify right
         ttk::label $c.member -wraplength 440p
         grid $c.status -row 0 -column 0 -sticky w
         grid $c.path -row 1 -column 0 -sticky ew -pady {8p 0}
@@ -521,6 +534,10 @@ proc ::fm7ui::create {{visible 0}} {
     grid rowconfigure $window 1 -weight 1
     update idletasks
     fit_minimum
+    foreach d {0 1} {
+        schedule_path_tail $window.body.canvas.content.drives.d$d.path
+    }
+    schedule_path_tail $window.body.canvas.content.tape.path
     if {$visible} {show}
 }
 
@@ -534,6 +551,10 @@ proc ::fm7ui::show {{drive 0}} {
     wm deiconify $window
     place_visible
     raise $window
+    foreach d {0 1} {
+        schedule_path_tail $window.body.canvas.content.drives.d$d.path
+    }
+    schedule_path_tail $window.body.canvas.content.tape.path
     focus $window.body.canvas.content.drives.d$drive.actions.choose
 }
 
@@ -549,7 +570,7 @@ proc ::fm7ui::create_tape {} {
     set c $window.body.canvas.content.tape
     ttk::labelframe $c -text " テープ · 読み取り専用 " -padding {14p 10p}
     ttk::label $c.status -text "未挿入"
-    ttk::entry $c.path -state readonly -textvariable ::fm7ui::tapePath -width 54
+    ttk::entry $c.path -state readonly -textvariable ::fm7ui::tapePath -width 54 -justify right
     ttk::label $c.member -textvariable ::fm7ui::tapeMember -wraplength 440p
     ttk::frame $c.actions
     ttk::checkbutton $c.fast -text "高速読込（読込中は消音）" -variable ::fm7ui::tapeFast \
@@ -585,13 +606,18 @@ proc ::fm7ui::render_tape {} {
     }
 }
 proc ::fm7ui::set_tape {inserted path member} {
+    variable window
     variable tapeInserted
     variable tapePath
     variable tapeMember
     set tapeInserted [expr {!!$inserted}]
-    set tapePath $path
+    set pathChanged [expr {$tapePath ne $path}]
+    if {$pathChanged} {set tapePath $path}
     set tapeMember [expr {$member eq "" ? "" : "ZIP内: $member"}]
     render_tape
+    if {$pathChanged && [winfo exists $window.body.canvas.content.tape.path]} {
+        schedule_path_tail $window.body.canvas.content.tape.path
+    }
 }
 proc ::fm7ui::set_tape_fast {enabled} {
     variable tapeFast
