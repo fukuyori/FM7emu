@@ -75,10 +75,10 @@ def counter(events, at):
 def publication_window(events, begin, end, offset_low, offset_high):
     if end <= begin or offset_high < offset_low:
         raise ValueError('Invalid window or clock offset')
-    # UTIME is integer microseconds. Preserve its rounding interval and the
-    # measured realtime-minus-monotonic range, without selecting one offset.
-    begin_low, begin_high = begin*1000-offset_high, (begin+1)*1000-offset_low
-    end_low, end_high = end*1000-offset_high, (end+1)*1000-offset_low
+    # Allow +/-1 us without assuming the direction of UTIME quantization.
+    # Preserve the measured realtime-minus-monotonic range as well.
+    begin_low, begin_high = (begin-1)*1000-offset_high, (begin+1)*1000-offset_low
+    end_low, end_high = (end-1)*1000-offset_high, (end+1)*1000-offset_low
     low = max(0, counter(events, end_low)-counter(events, begin_high))
     high = counter(events, end_high)-counter(events, begin_low)
     times = [row['at_ns'] for row in events]

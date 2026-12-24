@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 
-EVENT = re.compile(r'^\s*.*?\s+(-?\d+)\s+\[(\d+)\]\s+(\d+)\.(\d+):\s+(sched:\w+):\s*(.*)$')
+EVENT = re.compile(r'^\s*.*?\s+(-?\d+)\s+\[(\d+)\]\s+(\d+)\.(\d+):\s+((?:sched|irq|irq_vectors):\w+):\s*(.*)$')
 SWITCH = re.compile(r'^(.+):(\d+) \[\d+\] (\S+) ==> (.+):(\d+) \[\d+\]$')
 
 

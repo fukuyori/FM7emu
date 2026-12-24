@@ -53,12 +53,27 @@ class RuntimeAuditTests(unittest.TestCase):
         events = [dict(at_ns=(i+1)*1000, total_ns=total, delta_ns=delta)
                   for i, (delta, total) in enumerate(((10, 10), (20, 30), (30, 60), (40, 100)))]
         result = audit.publication_window(events, 1, 2, 0, 0)
-        self.assertEqual(result['published_counter_delta_ns_range'], [0, 50])
+        self.assertEqual(result['published_counter_delta_ns_range'], [0, 60])
         self.assertEqual(result['next_boundary_bucket_runtime_ns'], [30, 40])
 
     def test_missing_tail_bracket_is_rejected(self):
         with self.assertRaisesRegex(ValueError, 'bracket'):
             audit.publication_window([dict(at_ns=1000, total_ns=10, delta_ns=10)], 1, 2, 0, 0)
+
+    def test_irq_events_are_retained_without_changing_scheduler_states(self):
+        sched = audit.load('test_scheduler', 'analyze-perf-sched-preflight.py')
+        text = (' idle 0 [003] 1.000000000: sched:sched_switch: idle:0 [120] R ==> sigma:99 [120]\n'
+                ' sigma 99 [003] 1.000100000: irq:irq_handler_entry: irq=1 name=test\n'
+                ' sigma 99 [003] 1.000110000: irq_vectors:local_timer_entry: vector=1\n'
+                ' sigma 99 [003] 1.000120000: irq_vectors:local_timer_exit: vector=1\n'
+                ' sigma 99 [003] 1.000130000: irq:irq_handler_exit: irq=1 ret=handled\n'
+                ' sigma 99 [003] 1.001000000: sched:sched_switch: sigma:99 [120] R ==> idle:0 [120]\n')
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)/'events.txt'
+            path.write_text(text)
+            events, intervals, lost, switches = sched.scheduler_intervals(path, 99)
+        self.assertEqual((len(events), lost, switches), (6, [], 1))
+        self.assertEqual(intervals, [(1000000000, 1001000000, 'on_cpu')])
 
 
 if __name__ == '__main__':

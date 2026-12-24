@@ -1,6 +1,12 @@
 # 引継ぎ（2026-12-23）
 
-## 保存runtimeの利用範囲を確認（2026-12-24 18:26 JST）
+## 現在：追加IRQ計測の準備完了、Linux端末操作へ（2026-12-24）
+
+#3819で一度限りのsched/IRQ併記4run一式を用意した。#3826はLinux側のsudo対話認証が必要なため開始できず、レモンの端末操作後に進める。コマンドは[手順](LINUX_IRQ_SCHED_PLAN.md)を参照。現行版A off/B sched+recordable IRQ/B/A各600frame、最大4run、追加や再試行は自動化しない。既定の4run完了分とは別の採取になる。
+
+保存gate349入力と一式16コードを固定。Bash構文、非root拒否、イベント選択6条件、IRQ解析9条件、既存解析9条件、copy改変拒否を検査した。実IRQイベントの可読性は認証後に採取前guardで判定する。irq_workはkernelのsampling禁止に従い除外し、NMI/firmware等を含めた純CPU時計にはしない。取得後は#3827でPCM/state/録音/時計/LOST/負荷対照とIRQ/CPU配置を照合する。Sigma/計測processは残っていない。
+
+## 保存runtimeの利用範囲を確認（2026-12-24 18:23 JST）
 
 #3817で既存B2/B3の13078／13913 runtimeイベントを解析し、26 schedstat snapshotが累積値と整数で全一致。8供給窓の対応も検査したが、約1msの発行bucketと境界の制約があり、差をIRQ時間にしない。現在の同release kernelはCONFIG_IRQ_TIME_ACCOUNTING無効。IRQを除く厳密なCPU時計としては採用せず、旧on-CPU解析の制約を保持する。[根拠と再現](LINUX_SCHED_RUNTIME_AUDIT.md)を参照。新perf/新API/OS変更はない。割込み寄与の次段にはsched/IRQ/softirq/x86 local timer併記の別計測が必要で、既定の最大4runへ自動追加しない。
 

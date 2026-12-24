@@ -1,0 +1,45 @@
+# schedとIRQを併記する追加計測（#3819／#3826／#3827）
+
+2026-12-24、[保存runtimeの検査](LINUX_SCHED_RUNTIME_AUDIT.md)では割込みを除いた時間を分離できなかったため、現行製品の供給観測窓と、記録可能なIRQ handler区間を対応付ける一式を準備した。前回の最大4runは終了済み。追加採取はLinux側の手動sudo操作後に限り、まだ開始していない。
+
+## 開始方法と範囲
+
+Linux端末で次の1行を実行する。#3826の開始判断に相当する。全体で約5分、完了時に`campaign-*`保存先を表示する。
+
+```sh
+sudo bash ~/Dropbox/.agent/FM7emu/linux-irq-sched-3819-20261224/run-perf-irq-campaign.sh
+```
+
+採取は現行版でA（perfなし）／B（schedとIRQ）／B／Aの各600frame、最大4run。以前のA/B版比較とは別で、計測負荷の対照でもある。Sigma・窓・音声・monitorは一般ユーザーとして実行し、perf記録・reportと必要なtracefs読取りのみsudo側で行う。Sigmaのbuild/install、新API、OS設定、CPU配置、音量/mute、queue、PACEは変更しない。
+
+実際のIRQイベント可読性はsudo認証後、最初のrun前に検査する。利用できない場合は採取せず停止する。途中失敗も証拠と一度限りの開始markerを保持し、自動再試行や追加runは行わない。現在の`sudo -n`は対話認証が必要であり、ロクからこの採取は開始できない。
+
+## 選ぶイベント
+
+通常の`perf sched record`へ`-e`を追加する。[公開perf実装](https://github.com/torvalds/linux/blob/v7.0/tools/perf/builtin-sched.c#L4741)では既定のsched選択の後ろへ引数を追加する。既定のsched単独モードはそのまま使用できる。
+
+- [generic IRQ／softirq](https://github.com/torvalds/linux/blob/v7.0/include/trace/events/irq.h)のentry/exit各2組。
+- [x86 local timer](https://github.com/torvalds/linux/blob/v7.0/arch/x86/include/asm/trace/irq_vectors.h)のentry/exitを必須とし、reschedule、call_function等は両側が読める組だけを追加する。
+
+同じ公開定義で`irq_work_exit`はperf samplingを禁止しているため、その組を選ばない。NMIやfirmware、hookの前後も全てを覆うわけではない。イベント一覧と実kernelのformatを結果へ保存し、残余を純粋なthread CPU時間と呼ばない。
+
+## 固定入力と解析
+
+検証済み`zero-rate-product-3811-20261224/prepared`を使用する。保存gate349入力、runtimeの実行先とhash、kernel release、一式16コードファイルをready manifestに固定した。開始前と各run前に一般ユーザーのcheckerで照合する。manifestが途中で変わっても停止する。copyでのhash変更拒否も検査した。
+
+取得後の#3827では、まず既存`analyze-perf-sched-campaign.py`で全4runのPCM・状態・録音・時計・LOST・負荷対照を検査する。次に`analyze-perf-irq-campaign.py`で主TIDが実際に載ったCPUとIRQ区間を結び付ける。入れ子は区間の和集合にし、重複加算しない。capture初末の片側欠落が観測窓に重なる場合は原因判定を停止する。
+
+UTIMEの丸め方向を仮定せず±1µsと時計bridge範囲を保持する。結果は記録したhandler hookの区間であり、装置が空になった厳密時刻でも純CPU時計でもない。perf/IRQ観測負荷が判定を妨げた場合も、追加採取へ自動移行しない。
+
+```sh
+python3 tools/analyze-perf-sched-campaign.py /private/campaign-XXXXXX --output /private/new-sched.json
+python3 tools/analyze-perf-irq-campaign.py /private/campaign-XXXXXX --output /private/new-irq.json
+```
+
+## 準備の検証
+
+Bash構文・非root拒否・fake tracefsイベント選択6条件、IRQ解析9条件、既存runtime/scheduler解析9条件が成功した。IRQ解析はCPU移動、入れ子、初末欠落、不一致pair、禁止イベント、時計変換を含む合成campaignも検査している。これを実IRQ採取の成功とは扱わない。旧保存runtimeの再解析結果も維持した。
+
+指定私有共有先`FM7emu/linux-irq-sched-3819-20261224`へスクリプト・ready manifest・既存preparedへの参照・検査記録を用意した。ROM・媒体・生PCM・perfデータをGitへ登録しない。#3826の採取開始と#3827の実データ解析は端末操作後に進める。
+
+prepared参照とcacheを除く回収アーカイブ`linux-irq-sched-3819-prepared-20261224.tar.gz`のSHA256は両側で`f6d6e3da6cec6bd6e21321589c1565491c9c1d19b1ccae6078b9685997b72e90`と一致した。製品source/test 135ファイルも#3811の3OS回帰記録と一致を維持した。
