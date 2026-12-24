@@ -20,6 +20,8 @@ def main():
     for name in ('repo', 'base', 'probe', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--reps', type=int, default=1000)
+    parser.add_argument('--candidate-probe', type=Path,
+                        help='separate candidate copy for the two middle runs; default uses --probe')
     parser.add_argument('--device-free', action='store_true',
                         help='use the inherited environment without requiring desktop or audio endpoints')
     args = parser.parse_args()
@@ -30,27 +32,31 @@ def main():
         parser.error('reps must be 1..2000')
     for name in ('repo', 'base', 'probe', 'output'):
         setattr(args, name, getattr(args, name).resolve())
-    if args.output.is_relative_to(args.probe) or args.output.is_relative_to(args.base):
+    candidate_probe = args.candidate_probe.resolve() if args.candidate_probe else args.probe
+    probes = list(dict.fromkeys((args.probe, candidate_probe)))
+    if any(args.output.is_relative_to(path) for path in (*probes,args.base)):
         parser.error('output must be separate from fixed inputs')
     fixed_args = SimpleNamespace(repo=args.repo, diagnostic=args.base,
                                  runtime=Path('/usr/bin/sigma').resolve(), include=Path('/usr/lib/sigma/include'))
     prepared = json.loads((args.probe / 'manifest.json').read_text())
-    if prepared.get('reachability'):
+    candidate_prepared = json.loads((candidate_probe / 'manifest.json').read_text())
+    if prepared.get('reachability') or candidate_prepared.get('reachability'):
         raise RuntimeError('reachability-instrumented copy cannot be used for timing')
     def fixed():
         return dict(environment=monitor.integrity(fixed_args),
-                    probe=monitor.hashes(list(args.probe.rglob('*.fs')) + [args.probe / 'manifest.json']),
-                    probe_roms=monitor.hashes(monitor.files_under((args.probe / 'roms').resolve())),
-                    inputs=monitor.hashes([Path(p) for p in prepared['inputs']]),
+                    probe=monitor.hashes([p for probe in probes for p in (*probe.rglob('*.fs'),probe/'manifest.json')]),
+                    probe_roms=monitor.hashes([p for probe in probes for p in monitor.files_under((probe/'roms').resolve())]),
+                    inputs=monitor.hashes([Path(p) for item in (prepared,candidate_prepared) for p in item['inputs']]),
                     orchestration=monitor.hashes([Path(__file__).resolve()]))
     baseline = fixed()
-    if baseline['inputs'] != prepared['inputs']:
+    if any(any(baseline['inputs'].get(path) != expected for path,expected in item['inputs'].items())
+           for item in (prepared,candidate_prepared)):
         raise RuntimeError('prepared inputs changed')
     args.output.mkdir(parents=True, exist_ok=False)
     order = ['baseline', 'candidate', 'candidate', 'baseline']
     manifest = dict(runtime=subprocess.check_output([str(fixed_args.runtime), '--version'], text=True).strip(),
                     order=order, reps=args.reps, baseline=baseline, prepared=prepared,
-                    device_free=args.device_free)
+                    candidate_prepared=candidate_prepared, candidate_probe=str(candidate_probe),device_free=args.device_free)
     (args.output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     monitor.subreaper()
     env = os.environ.copy() if args.device_free else monitor.environment()
@@ -61,16 +67,17 @@ def main():
         if fixed() != baseline:
             raise RuntimeError('input changed before run')
         stem = f'{index}-{name}'
+        probe = args.probe if name == 'baseline' else candidate_probe
         usage = resource.getrusage(resource.RUSAGE_CHILDREN)
         record = monitor.run_child([str(fixed_args.runtime), 'bench.fs', name, str(args.reps)],
-                                   args.probe, env, args.output / (stem + '.log'), False, 90)
+                                   probe, env, args.output / (stem + '.log'), False, 90)
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
         record.update(owned_child_cpu_seconds=after.ru_utime + after.ru_stime - usage.ru_utime - usage.ru_stime,
                       inputs_unchanged=fixed() == baseline)
         blobs = {}
         for filename in ('seed.state', 'frame.state', 'frame.pcm'):
             destination = args.output / (stem + '-' + filename)
-            shutil.copyfile(args.probe / filename, destination)
+            shutil.copyfile(probe / filename, destination)
             blobs[filename] = monitor.hashes([destination])[str(destination)]
         record['blobs'] = blobs
         record['blobs_identical'] = blob_hashes is None or blobs == blob_hashes
