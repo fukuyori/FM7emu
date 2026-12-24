@@ -1,5 +1,9 @@
 # 引継ぎ（2026-12-23）
 
+## 包絡率反映後の短い録音対照（2026-12-24 17:59 JST）
+
+#3812の600frame通常／反映後／反映後／通常はgap/under 3／5／6／2、lost全0。生成PCMと論理音源・両CPU/RAMは一致したが、左右録音は全4回不一致。CPU区間も反映後が長く、実デバイス改善は得られていない。[観測と制約](ZERO_RATE_LINUX_CAPTURE.md)へ記録。次は録音なし18000frame ABBAでGEN/全process CPUを比較する。追加perf・OS/音量/queue/PACE変更は行わない。
+
 ## 包絡率getterを製品へ接続（2026-12-24 17:57 JST）
 
 #3811で#3808改訂案を製品AR/DR/SRへ反映した。周波数範囲検査と公開例外を維持し、公開EFFECTIVE-RATE/releaseは変更していない。常設oracle試験を加え、3OS各58試験・845731検査が全成功。source/test 135ファイルが3OS/現在製品で一致し、固定入力も前後不変。製品から再生成した600frameのPCM・音源状態・両CPU/RAMは保存基準と一致。[実装と検証](ZERO_RATE_INTEGRATION.md)を参照。これは供給切れ解決ではなく費用削減の反映。次はLinux実デバイスで反映前／後の600frame対照を行う。追加perfやOS/音量/queue変更は行わない。
