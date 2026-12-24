@@ -184,7 +184,13 @@ def analyze_run(root, label, sched, pcm):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('campaign',type=Path)
+    parser.add_argument('--output',type=Path,
+                        help='new JSON file outside the saved campaign; default keeps the legacy in-folder output')
     args=parser.parse_args()
+    if args.output and args.output.resolve().is_relative_to(args.campaign.resolve()):
+        parser.error('explicit output must be outside saved input data')
+    if args.output and args.output.exists():
+        parser.error('explicit output already exists; choose a new file')
     metadata=[json.loads((args.campaign/label/'run-result.json').read_text())
               for label in ('1-A','2-B','3-B','4-A')]
     common=set.intersection(*(set(row['fixed_inputs']) for row in metadata))
@@ -197,7 +203,11 @@ def main():
     results=[analyze_run(args.campaign,label,sched,pcm) for label in ('1-A','2-B','3-B','4-A')]
     result=dict(runs=results, structural_audit_passed=True, common_fixed_input_count=len(common),
         limitation='Four runs do not establish a causal perf effect. PCM monitor raw has no packet timestamps. Underrun locations are counter-observation frames, not exact device-empty timestamps.')
-    (args.campaign/'campaign-analysis.json').write_text(json.dumps(result,indent=2))
+    if args.output:
+        with args.output.open('x') as output:
+            json.dump(result,output,indent=2)
+    else:
+        (args.campaign/'campaign-analysis.json').write_text(json.dumps(result,indent=2))
     print(json.dumps(dict(structural_audit_passed=True,runs=[{k:v for k,v in row.items()
         if k not in ('underrun_events','stage_scheduler_totals')} for row in results]),indent=2))
 
