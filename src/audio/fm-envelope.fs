@@ -60,15 +60,21 @@ CREATE FM-EG-INCREMENT-TABLE
 : FM-EG-EFFECTIVE-RATE { raw ksr -- rate }
  raw 0 64 WITHIN ksr 0 32 WITHIN AND 0= IF FM-EG-ARGUMENT-ERROR THROW THEN
  raw 0= IF 0 ELSE raw ksr + 63 MIN THEN ;
+\ Zero rates still reject malformed packed frequencies, as FM-FREQ-KEYCODE does.
+: FM-EG-ZERO-RATE-FREQ-CHECK { ch slot fm -- }
+ ch slot fm FM-OP-FREQ@ DUP 0 16384 WITHIN 0=
+ IF FM-PHASE-ARGUMENT-ERROR THROW THEN DROP ;
+\ Masked raw*2 <= 62 and bounded keycode >> KSR <= 31: inline the sum here.
+\ Keep the public FM-EG-EFFECTIVE-RATE argument checks unchanged.
 : FM-EG-ATTACK-RATE@ { ch slot fm -- rate }
- ch slot fm FM-AR@ 2* ch slot fm FM-OP-FREQ@ FM-FREQ-KEYCODE
- ch slot fm FM-KSR@ 3 XOR RSHIFT FM-EG-EFFECTIVE-RATE ;
+ ch slot fm FM-AR@ DUP 0= IF ch slot fm FM-EG-ZERO-RATE-FREQ-CHECK EXIT THEN 2* ch slot fm FM-OP-FREQ@ FM-FREQ-KEYCODE
+ ch slot fm FM-KSR@ 3 XOR RSHIFT + 63 MIN ;
 : FM-EG-DECAY-RATE@ { ch slot fm -- rate }
- ch slot fm FM-D1R@ 2* ch slot fm FM-OP-FREQ@ FM-FREQ-KEYCODE
- ch slot fm FM-KSR@ 3 XOR RSHIFT FM-EG-EFFECTIVE-RATE ;
+ ch slot fm FM-D1R@ DUP 0= IF ch slot fm FM-EG-ZERO-RATE-FREQ-CHECK EXIT THEN 2* ch slot fm FM-OP-FREQ@ FM-FREQ-KEYCODE
+ ch slot fm FM-KSR@ 3 XOR RSHIFT + 63 MIN ;
 : FM-EG-SUSTAIN-RATE@ { ch slot fm -- rate }
- ch slot fm FM-D2R@ 2* ch slot fm FM-OP-FREQ@ FM-FREQ-KEYCODE
- ch slot fm FM-KSR@ 3 XOR RSHIFT FM-EG-EFFECTIVE-RATE ;
+ ch slot fm FM-D2R@ DUP 0= IF ch slot fm FM-EG-ZERO-RATE-FREQ-CHECK EXIT THEN 2* ch slot fm FM-OP-FREQ@ FM-FREQ-KEYCODE
+ ch slot fm FM-KSR@ 3 XOR RSHIFT + 63 MIN ;
 : FM-EG-RELEASE-RATE@ { ch slot fm -- rate }
  ch slot fm FM-RR@ 4 * 2 + ch slot fm FM-OP-FREQ@ FM-FREQ-KEYCODE
  ch slot fm FM-KSR@ 3 XOR RSHIFT FM-EG-EFFECTIVE-RATE ;
