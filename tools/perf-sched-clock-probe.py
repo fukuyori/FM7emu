@@ -21,12 +21,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--sigma', default='/usr/bin/sigma')
+    parser.add_argument('--source', type=Path, help='Alternative probe with the same eight-column row format')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     result_file = args.output / 'clock-probe.json'
     if result_file.exists():
         raise RuntimeError('Refusing to replace an existing probe result')
-    source = Path(__file__).with_suffix('.fs')
+    source = args.source.resolve() if args.source else Path(__file__).with_suffix('.fs')
     sigma = Path(args.sigma).resolve()
     fixed = [sigma, source, Path(__file__).resolve()]
     before = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in fixed}

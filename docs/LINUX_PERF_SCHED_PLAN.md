@@ -28,4 +28,27 @@ sudo bash ~/Dropbox/.agent/FM7emu/linux-perf-sched-3775-20261224/run-perf-sched-
 
 取得後は、clockidとTID、busy/sleep区間との対応、欠落・時刻の連続性、traceなしとの観測負荷を確認する。ゲート成立前に600frame対照は開始しない。取得データは私有共有先に保持し、公開Issueへの結果コメントは本文を用意して利用者の投稿指示を受けてから送信する。
 
+## 最初の記録の照合結果
+
+利用者がsudoで短い試験を実行した。6999イベントを取得し、perfヘッダーと全イベント属性はmonotonic/clockid=1。主スレッドの20回のbusy/sleep区間は全て記録範囲に入り、分類できない時間は0、通常出力とraw dumpに報告されたLOSTレコードは0だった。Pythonの実時刻−単調時計の共通オフセット範囲の幅は264ns。ただしForth側の区間境界にはUTIMEのµs単位の丸めもある。
+
+| 区間合計 | 経過ms | CPU上ms | runnable待ちms | blocked待ちms |
+|---|---:|---:|---:|---:|
+| busy | 400.004 | 400.000 | 0.004 | 0.000 |
+| sleep | 401.745 | 0.106 | 0.106 | 401.533 |
+
+switch/wakingから再構成した主TIDの総実行時間は401.617563ms、`timehist`の22行の合計は401.607msで、差10.563µsは表示丸めの範囲内だった。この結果は外部からの時計対応・実行/非実行の分離を支持するが、FM7emuの音切れ原因を示す記録ではない。
+
+## 固定仕事量による観測負荷の追加確認
+
+最初のprobeは20msを壁時計で待ちながら計算するため、計測負荷が増えた場合に同じ時間内の仕事量が減る。経過時間の一致だけでは観測負荷を判断できない。そこで20回×200000回のXORループを使う`perf-sched-work-probe.fs`を用意した。一般ユーザーでの事前実行は、sleepを含め約0.447秒、終了0、時計の挟み込みとハッシュ一致を確認した。
+
+次の1回の操作で、perfなし／あり／なしの順に同じ固定仕事量を実行し、perfは中央の1runだけ記録する。
+
+```sh
+sudo bash ~/Dropbox/.agent/FM7emu/linux-perf-work-3775-20261224/run-perf-sched-preflight.sh --fixed-work
+```
+
+この短い対照での処理時間と前後のばらつきを記録する。エミュレーターでも無影響とは保証せず、#3776の実負荷の対照で計測有無による挙動の変化も確認する。
+
 参考：[perf sched](https://www.man7.org/linux/man-pages/man1/perf-sched.1.html)、[perfの権限](https://docs.kernel.org/admin-guide/perf-security.html)。
