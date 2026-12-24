@@ -85,4 +85,6 @@ sudo bash ~/Dropbox/.agent/FM7emu/linux-perf-600-3776-20261224/run-perf-sched-ca
 
 約1分を見込む。既存の音声再生やSigmaがあれば開始しない。各runの制限と新規出力先を設け、失敗したら次のrunを開始しない。OS・音量・queue・CPU配置は変更しない。
 
+2026-12-24、上記の4runを採取・照合した。追加runは行わず、[結果と解析範囲](LINUX_PERF_SCHED_RESULTS_2026-12-24.md)へ引き継ぐ。
+
 参考：[perf sched](https://www.man7.org/linux/man-pages/man1/perf-sched.1.html)、[perfの権限](https://docs.kernel.org/admin-guide/perf-security.html)。

@@ -15,12 +15,10 @@ def stamp(seconds, fraction):
     return int(seconds) * 1_000_000_000 + int(fraction.ljust(9, '0'))
 
 
-def analyze(root):
-    probe = json.loads((root / 'clock-probe.json').read_text())
-    tid = probe['main_tid']
+def scheduler_intervals(event_path, tid):
     events = []
     lost = []
-    for line in (root / 'events.txt').read_text().splitlines():
+    for line in event_path.read_text().splitlines():
         if re.search(r'PERF_RECORD_LOST|LOST_SAMPLES|lost \d+ events', line, re.I):
             lost.append(line)
             continue
@@ -63,6 +61,13 @@ def analyze(root):
             if match and int(match[1]) == tid and kind == 'blocked':
                 transition(at, 'runnable')
     transition(events[-1][0], kind)
+    return events, intervals, lost, switches
+
+
+def analyze(root):
+    probe = json.loads((root / 'clock-probe.json').read_text())
+    tid = probe['main_tid']
+    events, intervals, lost, switches = scheduler_intervals(root / 'events.txt', tid)
     low, high = probe['offset_low_ns'], probe['offset_high_ns']
     offset = (low + high) // 2
     phases = []
