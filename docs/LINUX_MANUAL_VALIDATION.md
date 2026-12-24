@@ -1,5 +1,25 @@
 # Linux実画面・実キー・聴取の確認（#3284）
 
+## 保存・再読込・許可解除（#3286、2026-12-23）
+
+レモンの実操作で、readonlyの`SAVE"LNX3286"`が書込保護表示となることを確認した。この時点のA/Bは原本と同じSHA256だった。設定画面で許可後、自作`10 PRINT 12345+67890`をSAVE→NEW→LOAD→RUNし、80235の完了報告を受領した。実イベントwrite0 1とwritable1を照合し、変更対象は専用コピーのAだけとした。
+
+リセットの前後はwritable1→0、再許可後に同じAを再挿入するとwritable0/generation2となった。レモンの確認報告と実状態を照合した。再挿入後のLOAD/RUN80235とReadyをconsoleにも確認。保存段階の親runnerはexit0、原本/B/runtime/src等の固定211ファイルhash一致、音量保持、関連processとsink input残存なし。変更を許可したAは固定対象から分け、初期値と保存後hashを記録した。
+
+保存後AのSHA256は`40f682c6ec2a131aa29acc34426220316816d9a3a6f76689b4f13c8ebd04fbf0`。そのbyte一致コピーを別processでreadonly起動し、レモンがLOAD/RUNを操作した。最初の小文字名`lnx3286`はFile Not Found、大文字名`LNX3286`で読込に成功し80235/Readyをconsoleと最終PNGに確認した。ファイル名のケースに関する一般仕様まではこの操作結果から広げない。
+
+再起動検査はexit0、保存A・元保存A・原本を含む固定304ファイルhash全一致、sink/音量/mute前後一致、Sigma/pacat/sink input残存なし。私有証拠は`FM7emu/linux-save-3286-20261223-1320/`と`FM7emu/linux-save-3286-20261223-reopen/`、Windows回収先は`build/linux-save-3286-20261223/`。ROM・ディスク・画像・生ログはGitへ含めない。#3286とLinux実操作の親#2965を完了し、長時間音声供給切れ#3548は別課題として継続する。
+
+## 設定画面・媒体交換・復帰（#3285、2026-12-23）
+
+レモンの実操作で選択取消後の媒体保持、挿入、同一ドライブ内のB→A交換、両ドライブの排出を確認した。専用コピー3回のログを区別して照合した。旧UIでの取消は実pickerの空戻り、交換は`linux-settings-3623-20261223-1220`のdrive0 generation変更とpathで確認。設定中のframe/cyclesは各回不変で、閉じた後の再表示では進行した。
+
+実操作中に受けた指摘から、ドライブパスの右寄せ・末尾表示（#3620）と媒体更新時の位置保持（#3626）を修正した。レモンの表示確認と「問題無し」を受領。3OSの関連試験はdisk-ui34件（内部表示39）、layout1件（内部20）、ZIP16件が全成功・skipなし。
+
+最終コピー`linux-settings-3626-20261223-1314`ではA/B挿入と両drive排出、readonly/dirty0、設定中frame1063/cycles35370262不変を記録した。設定を閉じた後の`PRINT 5+6`、結果11、Readyをconsoleと最終PNGで照合し、レモンの「完了」を受領した。
+
+3回の親runnerはすべてOS終了コード0、固定211ファイルhash全一致、sink/音量/mute前後一致、Sigma/pacat/sink input残存なし。固定対象にはruntime、私有source、ROM原本とコピー、原ディスクと試験用A/Bを含む。最終Windows回収先は`build/linux-settings-3626-20261223/`。#3285はこの範囲で完了し、書込許可・SAVE/LOAD・再起動後読込は#3286の別の専用コピーへ進む。
+
 2026-12-23、レモンがLinux機で実キー入力と聴取に対応できると回答し、専用の私有コピーを起動した。ロクは起動と記録、レモンは物理キーボード操作と聴取を担当した。自動入力や模擬キーへ置き換えていない。
 
 実行体は導入済みSigma 0.15.7、SHA256 `10f27b3bab34c450ab40d484fc0a7183403a3b1c74e5a35e42158df59bbeb5c0`。Forth音源・カード有効・音声有効で起動した。製品srcはコピーするだけで変更せず、私有driverで`HOST-SCAN?`を実`SCAN-HELD?`へ、`PLAYER-FOCUSED?`を実`WINDOW-FOCUSED?`へ委譲し、変化だけを有限メモリへ記録した。窓は640×400、IsViewableを確認した。

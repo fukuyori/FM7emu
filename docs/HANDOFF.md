@@ -1,5 +1,149 @@
 # 引継ぎ（2026-12-23）
 
+## 現在：renderer接続と供給ログ分析を完了（2026-12-24 17:08 JST）
+
+レモンの継続指示で#3434のSSG読み取り・phase検査削減を製品の閉区間へ接続した。3OS各57試験が成功。Linuxの18000frame対照でGEN平均3.359132%、子process CPU2.425729%減、全体時間短縮はなし。供給切れは通常／製品／製品／通常で23／21／12／7回、別600frame録音は12／4／7／11回で、全runに録音不一致が残る。生成PCM・論理音源・両CPU/RAMは一致した。[実装と検証](RENDER_GUARD_INTEGRATION.md)を参照。
+
+#3803で保存ログ34観測を解析し、直前最大31frameのPACE合計33〜55µsに対し、それ以外の区間が予算を20.607〜105.389ms超えることを確認した。再基準化frameは変数の変更履歴がないため特定できず、PACE変更や新しいperf採取は行っていない。[分析と制約](LINUX_SUPPLY_BUDGET_2026-12-24.md)を参照。#3548/#3291とIssue #1は継続し、次はCPU/GEN区間内の費用増大を調べる。
+
+17:08の明示指示により#3806で検証済み変更のcommit/pushとremote照合を行い、結果はtqueへ記録する。テストGUIや録音processは残っていない。Linux/macOSの実操作は既に終了しており、以下の「試験中」「表示結果待ち」は各時点の履歴として読む。
+
+## スレッドCPU時計API案を不採用（2026-12-24 14:35 JST）
+
+レモンの「採用しない」により、APIを前提とする計測と#3591の対応版待ち・受入れを中止。#3548の音切れ調査は継続するが、API回答/導入待ちを再開条件とせず、既存CPUTIMEの別案へも自動変更しない。[要望の経緯と現在の決定](SIGMA_THREAD_CPU_CLOCK_REQUEST.md)を更新した。旧記録の案A承認は当時「1」を投稿承認と解釈した記録であり、今回レモンから投稿を知らないとの説明を受けた事実も残す。以下のAPI待ちという記載は過去の履歴。
+
+## テープ高速読込の実操作まで完了（2026-12-24 14:01 JST）
+
+#3006の高速OFF/ON、読込後PRINT 1+2とBEEP、reset後のテープ/高速設定保持と再読込に、レモンから問題なしを受領。F12/exit0、295固定hash一致、volume63/mute false保持、Sigma/Tcl/Tk残存なし。高速中audio0から停止後の音声handle復帰も実処理observerで照合した。#3006と親#3002/#2994を完了とする。[結果](TAPE_UI_VALIDATION_2026-12-24.md)を参照。試験セッションは稼働していない。以下は経過の履歴。
+
+## テープ設定・パス表示の確認完了（2026-12-24 13:43 JST）
+
+#2999のテープ実操作はレモンの「動作は問題無し」とログで照合。発見されたテープ欄の右寄せ不足を承認後に修正し、子#3773の3OS各64件と実画面#3774も成功。最終run`macos-tape-path-3774-20261224`はF12/exit0、固定293hash一致、volume63/mute false保持、Sigma/Tcl/Tk残存なし。#3774/#2999の完了を記録した。[結果](TAPE_UI_VALIDATION_2026-12-24.md)を参照。次のテープ関連作業は#3006の高速読込切替と読込後の操作・音の実操作確認。試験セッションは稼働していない。以下は経過の履歴。
+
+## macOS検証終了（2026-12-24 13:01 JST）
+
+レモンの「終了させて」により、#3744を現行条件では再現なしとして調査終了。赤いcloseボタンでexit0、212固定hash一致、音量保持、Sigma/Tcl/Tk残存なしを確認した。旧原因は操作記録から確定できず、追加対照は取りやめる。[窓closeの結果](MACOS_WINDOW_CLOSE_2026-12-24.md)に記録。#3289と#3737も完了し、親#2966のmacOS検証を完了とする。稼働中の試験セッションはなく、媒体と過去ログは保持。以下は経過の履歴。
+
+## 現在：保存・キー受入れ完了、窓closeの切り分け（2026-12-24 12:54 JST）
+
+#3748/#3749/#3289と#3746/#3737を完了。保存実操作と別processのheadless自動入力でLOAD/RUN80235、終了・固定入力・音量・資源を照合した。結果は[保存試験結果](MACOS_SAVE_VALIDATION_2026-12-24.md)。Macキー関連実装・試験・文書を02a132dとしてpushしremote一致を確認。途中の残存は追加起動した別GUIとの対応違いであり、今回F12不具合を再現したとは扱わない。不要GUIも対象同定後に停止し、旧記録は保持した。
+
+次は#3744の窓close。新専用`macos-window-close-3744-20261224`（guardian21213）をreadonly起動し、原本/保存元/コピー/runtime等212ファイル固定、volume63/mute falseでhelp/Tcl gate成功。レモンが新しい本体窓の赤い閉じるボタンで閉じた後、guardian/固定hash/音量/資源を照合する。終了予定13:10。以下の保存試験中・結果待ちの記載は経過の履歴。
+
+## 保存試験の再開（2026-12-24 12:24 JST）
+
+レモンの再開指示に従い、新専用`macos-save-3289-20261224`を起動した。guardian20550/Sigma20551、wish20552/native20556の稼働を確認。旧rootと記録は保持。前回と同じsource archiveが現在の対応ファイルとbyte一致し、導入済みSigmaのSHA256も前回と一致した。help/Tcl事前検査成功、固定211ファイル、Aのみmutableでreadonly起動。A/B初期hash一致、入力ソースABC、volume63/mute false。画面取得は`could not create image from display`で失敗したため、Readyや画面表示は未確認。次はレモンの画面操作で#3748のreadonly SAVE拒否を確認する。旧runの`-265`はSigmaのTcl関連説明にも現れるが、今回の発生条件・原因は未特定。
+
+## 再開時の確認（2026-12-24）
+
+レモンの接続許可を受け、Mac保存試験`macos-save-3289-20261223`を読取確認した。guardian8214/Sigma8215は既に終了し、`results.json`の更新は12月23日22:26:30、exit_code=1。`session.log`には`FM7 error: -265`と`observe-settings.fs:45: ERROR #-2`、console dumpにはドライブ数の質問が残る。原因・終了操作は未特定で、保存保護の表示確認や正常終了の根拠にはしない。pickerログと最終PNGはない。
+
+終了時のguardian記録は固定211ファイル差異0、音量63/mute false保持、所有group/Sigma残存なし。12月24日の再照合でも固定211ファイル差異0、A/Bとも初期SHA256 `fc09980daa3045224db1c485b53fe79792755434061bc8f6d8d59f0b1b0133f6`、音量63/mute falseを確認した。本体の再起動・リセット・媒体更新は行っていない。#3748は未完了のまま、レモンへ前回の画面表示と終了前の操作を確認する。以下の「稼働中」は引き継ぎ作成時点の記録であり、現在の状態ではない。
+
+## 最新の再開点：保存保護の表示結果待ち
+
+レモンの引き継ぎ作成指示で作業を停止した。**[2026-12-23 21:53の専用引き継ぎ](HANDOFF_2026-12-23_MAC_KEYMAP_SAVE.md)を最初に読む。** 現在は`macos-save-3289-20261223`（guardian8214/Sigma8215）が稼働中。新Aのreadonly SAVE結果を受けるところで、A/Bは初期hash、固定211ファイル差異0、MacABC/volume63を確認した。現在の窓を終了・再起動せず、レモンの表示結果から#3748を再開する。Git HEAD/remoteは1906cff、今回差分はワークツリー保持。コミット・プッシュの指示は受けていない。以下は経過の履歴。
+
+## 現行：Mac設定完了・保存再読込へ（#3288/#3289）
+
+新Mac profileのrun2は、レモンの媒体・キー一式の実操作報告とraw入力/SDsnapshot/最終PNG、exit0/211固定hash一致/volume63保持/残存なしを照合した。OptionF1設定から取消・交換・排出・CPU復帰が成功し#3288を完了。無修飾PF1～10と4Option操作の受信、カナ反転、reset、BreakIn10/Ready、F12正常終了を確認して#3741を完了した。[macOS実操作記録](MACOS_MANUAL_VALIDATION.md)を参照。OptionF11の観測押下間隔は約91msなので、2秒保持は#3746で保存試験と合わせて追加する。#3737はその子を残して継続。
+
+#3289を準備3747/実操作3748/再起動3749へ分割し、新専用`macos-save-3289-20261223`（guardian8214）をMac profile・disk0 Aでreadonly起動した。Aだけmutable、原本/B/runtime/src/ROM等211ファイル固定、media-beforeでA/B初期hashを保持し、実reset前後もsnapshotする。事前help/Tcl gate成功、TIS=ABC、volume63。次はレモンが10 PRINT12345+67890、SAVE"MAC3289"の保護表示を確認する。予定21:10。旧copyのclose残留/強制停止は#3744で別途継続。コミット・プッシュは明示依頼後。
+
+## 現行：Mac確定キーを実装し3OS回帰成功（#3737）
+
+レモン確定のF1～F10=PF1～PF10、OptionF1=設定/F2=カナ/F3=BREAK/F11=reset、F12=終了を`--keymap mac`で選択する実装を追加した。省略時`standard`でWindows/Linuxの現在の割当を保持する。Macでは旧Shift代替と右Option単独カナを整理し、予約Fキーの消費・複数同時抑止・押下同期・CommandのFM漏れ抑止を接続した。README/KEYBOARD/helpへ反映した。
+
+実装3738/回帰3739/文書3740/読取レビュー3742は完了。レビュー指摘2件（Macへの標準BS抑止流用、Command時のFMリピート設定漏れ）を修正し、3OS host146/Mac144/player-keymap8/keyboard13/keypad428/keypad-joystick131/UI34/layout1/ZIP16の各921件、実help、CLI6ケースが全成功・skipなし。runtime hashは前後一致。証拠は各OS共有先`FM7emu/mac-keymap-3737-20261223-final/`とWindows`build/mac-keymap-3737-20261223/`。
+
+次は3741の実機受入れ。稼働中の`macos-settings-3288-20261223`は旧profileなのでレモンのclose後にguardian結果を回収し、用意済みの`macos-keymap-3737-20261223-upload/prepare.py`で新専用copyを起動する。起動引数へ`--keymap mac`を明示し、snapshotのkeymap/kanaとraw入力を記録する。OptionF1で開けたことを確認して#3288を再開する。予定20:00。コミット・プッシュは明示依頼後。
+
+レモンのclose報告後も旧main7067/native7072/wish7068が残り、SIGTERMでも停止しなかった。識別・cwd・媒体hashを照合後にこの所有process群のみ強制停止し、guardianはexit-9、211固定hash一致、volume63保持、残存なしを記録した。通常終了には数えず#3744で窓close条件を後続調査する。最初の新copyは二重起動guardで起動前に停止したためその準備rootを保持し、`prepare-run2.py`で`macos-keymap-3737-20261223-run2`（guardian7978）を新規起動した。Mac profile、Tcl gate成功、TIS=ABC、volume63。次はレモンのOptionF1設定表示。予定20:35。
+
+## 現行：Mac特殊キーの全体見直し案を提示（#3736）
+
+レモンからMac版の特殊キーを全て見直すべきとの指摘を受け、[全体レビュー案](MACOS_SPECIAL_KEYS_REVIEW.md)を作成した。CtrlF1で設定を開けた実績は今回にはなく、#3288は入口で停止中。ShiftEnterの個別追加は承認されておらず実装しない。
+
+sourceではShiftOptionBSのカナ/BREAK二重成立、CtrlShiftOption0/1のカナ/リピート設定二重成立、Command未消費を確認。Mac専用profileでCommand系を主操作へまとめ、PF/編集/画面内操作/テンキー/Fn/IMEまで一式で実機検査する案を推奨する。Command候補は文書の表に示し、OS設定の一覧だけでは競合なしと断定しない。Mac主操作方式、旧Shift互換を残すか、テンキーなしで必要な機能はレモンと決めてから実装する。今回はレビュー文書と記録のみで、キーsourceは変更していない。稼働中の専用copyは`macos-settings-3288-20261223`のまま。
+
+その後レモンから、単独F1～F4/F12、Command併用はF5を避け、Option併用は全Fキーが使えると実機条件を受領した。Command系統一案を修正し、単独F1=設定/F2=BREAK/F3=reset/F4=kana/F12=終了、OptionF1～F10=PFという候補を全体レビュー文書の先頭へ追加した。具体的割当は承認前で実装しない。Mac専用化と消費/同期/全体検査の方針は維持する。
+
+## 現行：macOS設定画面の実操作を開始（#3288）
+
+#3287はレモンの最終「問題無し」とraw scan、最終PNG/console、exit0・207固定hash一致・volume63保持・所有group/Sigma残存なしを照合して完了した。[macOS実操作記録](MACOS_MANUAL_VALIDATION.md)を参照。
+
+#3288を準備3727/実操作3728/停止復帰・終了照合3729へ分割し、専用`macos-settings-3288-20261223`を起動した。原D77から作った操作確認A/Bのみ使用、書込許可OFF。原本/runtime/src/ROM/媒体等211ファイルを固定し、volume63/mute false基準、guardian7066が終了コードを保持する。実picker戻りと元Forth処理に委譲するsnapshotでdialog前後frame/cycles、媒体状態を記録する。事前help/Tcl検査成功。次はCtrlF1→A挿入→B選択取消でA保持をレモンが確認する。予定19:05。コミット・プッシュは明示依頼後。
+
+## 現行：Shift＋BackspaceをBREAKへ追加（#3721）
+
+MacのF11はOS機能が反応し、Fn＋F11でも使えないとレモンから報告された。read-only設定確認では通常Fキー設定fnState1、F11/hardware103のOSショートカット有効を観測した（OS機能名を設定IDだけから断定しない）。OS設定は変更せず、レモン提案・承認のShift＋BackspaceをBREAKへ追加した。左右Shift可、CtrlなしでBREAK押下/解放を渡し、Backspace文字を送らない。F11は維持し、通常BSの削除、CtrlBS/CtrlShiftBSのINSも保持する。
+
+実装3722、入力回帰3723、文書help3724は完了。3OS host-keys146、keyboard13、keypad428、keypad-joystick131の各718件と実helpが成功、skipなし。Linux/Mac runtime hashは前後一致。証拠は私有共有先`FM7emu/mac-break-3721-20261223/`、Windows`build/mac-break-3721-20261223/`。
+
+次は3725の製品実操作。現在のMac english copyをレモンが閉じ、guardian結果を回収後、共有先へ用意した`mac-break-prepare.py`で新専用copyを起動する。`10 GOTO 10`→`RUN`→Shift＋BackspaceでBREAK/Readyを確認する。カナ切替とMac側ABC入力条件は維持する。終了予定18:20。コミット・プッシュは明示依頼後。
+
+旧english copyはレモンの終了報告後、exit0/固定207hash一致/所有groupとSigma残存なしを回収した。音量76→63の変化を観測したため保持成功とは扱わず、現在の63%を次runの基準にした。TIS=ABCを確認し、新専用`macos-break-3721-20261223`（guardian6880）を起動済み。事前help/Tcl検査成功。次はレモンのShift＋Backspaceによる中断確認。予定18:25。
+
+修正版で10 GOTO 10/RUN後にレモンから「とまった」を受領し、Shift＋BackspaceによるBREAKを確認した。#3725/#3721は実装・実操作確認の範囲で完了。最終sessionのrawキー、console/PNG、終了コード・固定hash・音量・残存照合は親#3655で続ける。次は#3654のfocus復帰後PRINT3+4=7と、残るGRAPH/reset操作・#3703 PLAY構文エラーの照合。
+
+focus復帰後PRINT3+4=7とPLAYの構文エラーなし/音階聴取にレモンから「問題無し」を受領し、#3703を閉じた。旧SyntaxErrorの単独原因は断定せず、ABC条件での成功と区別する。[macOS実操作記録](MACOS_MANUAL_VALIDATION.md)を追加した。残るGRAPH/reset操作後に現copyを終了し、#3655で記録を照合して#3287を閉じる。
+
+## 現行：Shift＋左Optionでカナ切替を実装（#3667）
+
+レモン提案のShift＋左Optionを事前probeで実操作し、raw左Shift225/左Option226を複数回受信した。レモンからIME窓は「開かない」を受領。probeはexit0、固定207hash・音量76%保持、所有groupとSigma残存なし。このgate後、Shift（左右どちらでも可）＋左Altを右Altと同じカナtoggleへ接続した。同時押し中は文字/PFを送らず、両キーを離してから入力する。左Alt単独GRAPHは維持し、あいう/Caps/Commandは割り当てない。
+
+実装3709/回帰3710/文書3711完了。3OSのhost-keys125、keyboard13、keypad428、keypad-joystick131の各697件と実helpが全成功、skipなし。keypadの旧ShiftGRAPH期待は新しいchord中文字抑止へ更新した。Linux/Mac runtime hashは前後一致。私有証拠は`FM7emu/mac-shiftoption-3667-20261223/`とWindows`build/mac-shift-option-3704-20261223/`。
+
+次は3712の製品実操作。専用`macos-shiftoption-3667-20261223`を起動済み、guardian6424、help/Tcl事前検査成功、固定207ファイルと音量76%を記録した。レモンがShift＋左Optionを押して離してAで「チ」、再操作後Aで「a」を確認する。observerは実HOST-MODES-POLLへ委譲しraw scanとHOST-KANA変化を記録する。終了予定17:40。コミット・プッシュは明示依頼後。
+
+製品の文字入力を含む操作ではレモンからIME窓が開くと報告された。liveのTIS読取queryでMac入力ソースが`com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese`/Hiraganaと確認した。Sigma v0.15.7 nativeは物理scanを送る一方、keyDownでAppKitのinterpretKeyEventsも呼ぶ。次はレモンがMacを英数入力にして同じchord→Aを試す対照。modifier-only probeでIME窓が出なかった結果だけでは、文字入力時の共存成功を意味しなかった。キーをさらに替えたりOS設定を自動変更したりせず、対照結果で条件を確定する。
+
+その後Mac英数入力での対照にレモンから「問題無し」を受領し、TISでも`com.apple.keylayout.ABC`/ABCを確認した。#3712/#3667の実装確認を完了する。Mac側は英数（ABC）、FM-7カナはShift＋左Optionで切り替える条件をREADME/KEYBOARDへ明記。稼働中copyは`macos-shiftoption-3667-20261223-english`（Sigma6518/guardian6517）。最初の製品copyはexit0/固定207hash一致/音量76保持/所有groupとSigma残存なしを回収済み。現在のcopy終了時の照合は親の#3655で続ける。#3654のGRAPH/BREAK/reset/focus確認と#3703のPLAY構文エラー照合を残す。
+
+## 現行：Mac「あいう」案はIME競合で取り下げ（#3667）
+
+修正版の実操作でレモンから「IMEの窓が開くので、よくない」を受領し、このキー案を不採用にした。3OSの模擬入力成功は実MacのIME共存を保証していなかった。今回のカナ対応6ファイルだけを元へ戻し、Windowsの従来入力試験685件が成功した。ドライブ表示の修正は保持している。開いている私有copyには試験実装が残るため、F12終了後にguardian記録を回収する。次は代替操作の再選定。Caps不可、右Optionなし、「あいう」はIME競合という制約を守り、代替キー又は設定画面案をレモンと決めてから実装する。以下は取り下げ前の履歴。
+
+レモンのキーボードはOptionが左のみで、CapsLockも使えない。設定画面の切替案Aを選んだ後、code編集前にB（代替キー）へ変更し、「あいう」案を承認した。Sigma v0.15.7のDarwin対応表でhardware104→SC-LANG1(144)を確認し、HOST-MODES-POLLの切替条件をSC-RALT OR SC-LANG1へ変更した。両キーは一つの押下状態として立上りでtoggleし、長押し・重ね押しでは二重に切り替えない。右Optionは維持し、Command/CapsLockの割当は追加しない。
+
+実装3672、回帰3673、文書help3674は完了。3OSのhost-keys115件（追加20条件）、keyboard13、keypad446、keypad-joystick131の各705件が成功し、skipなし。実helpにも`Mac kana key (あいう)`を確認し、Linux/Macのruntime hashは前後一致した。証拠は私有共有先`FM7emu/mac-kana-3667-20261223/`とWindowsの同名build folder。
+
+次は3675の実操作。現在開いている`macos-ui-3287-20261223-1400`は変更前なので、レモンのF12終了後にguardianの結果を回収する。新copyを作る`mac-kana-3667-prepare.py`、source archiveと`kana-observe.fs`は指定共有先へ配置済みで、まだ新本体は起動していない。新observerは実HOST-MODES-POLLへ委譲し、raw scanに加えHOST-KANAの変化を有限記録する。「あいう」→Aでチ、再押下→Aでaを実操作確認して3287の残るGRAPH/BREAK/reset/focus確認へ続く。コミット・プッシュは明示依頼後。
+
+## 現行：macOS実操作を開始（#3287）
+
+レモンの「すすめて」でmacOSへ続行。導入済みSigma 0.15.7（SHA256 `6250a875cb37814367c04a2bc97153b2360d9624860b8df65e788ff47c08a790`）と既存ROMを使い、専用`macos-ui-3287-20261223-1400`を起動した。help/Tcl事前検査成功、Sigma PID5365、親guardian5364。runtime/include・原ROMとcopy等207ファイルを固定し、音量25%・mute falseを変更せず保持する。`/dev/console`所有者rootだけではGUI状態を判断せず、scutilのfuk OnConsole/LoginDoneとlaunchctl gui/501を照合した。
+
+準備3653完了、次は実操作3654（BASIC計算、実キー、BEEP/PLAY聴取、focus復帰）、その後3655でF12終了コード・hash・音量・process回収・最終画面を照合する。30分超の見込みで子分割し、終了予定14:30。手操作はレモンが担当し、observerは実APIへ委譲して変化を記録する。続く設定3288・保存3289は順番に進める。
+
+## 現行：Linux設定・保存・再読込の実操作完了（#3285/#3286）
+
+#3285はレモンの実操作報告とログ・最終PNGの`PRINT 5+6`→11/Ready、3回のexit0・固定211ファイル保持・音量保持・資源回収を照合して完了した。[実操作記録](LINUX_MANUAL_VALIDATION.md)を参照。
+
+#3286は準備3638、保存と許可解除3639、再起動後読込3640へ分割。専用コピー`linux-save-3286-20261223-1320`を原ディスクから新規作成し、drive0の`操作確認A.d77`だけを書込対象にしてreadonly起動した。原本/B/runtime/src等211ファイルを固定し、A/Bの初期hashは`media-before.json`へ保存。実処理に委譲するprivate observerでdialog/write/reset前後を記録し、親guardianが終了コードを保持する。次はレモンの保護表示・書込許可・SAVE/NEW/LOAD/RUN操作。保存する自作プログラム名は`LNX3286`。起動前help/Tcl検査成功。コミット・プッシュは明示依頼後。
+
+上記操作は完了。レモンの報告と実ログで、許可前の保護表示・媒体不変、許可後の保存再読込、リセット/再挿入による許可解除、別processのreadonly読込80235を確認した。保存段階はexit0/固定211ファイル保持、再起動段階`linux-save-3286-20261223-reopen`はexit0/保存Aを含む304ファイル保持、両段階で音量保持・資源残存なし。詳細と小文字名によるFile Not Foundから大文字名で成功した経過は[実操作記録](LINUX_MANUAL_VALIDATION.md)へ記録した。#3286/#2965を完了する。次のmacOS実操作#3287〜#3289にはレモンの操作可能な時期の確認が必要。Linux供給切れ#3548は継続する。
+
+## 現行：媒体更新時のウィンドウ位置保持（#3626）
+
+レモンの「修正して」により、`fit_minimum`から更新時の`place_visible`呼出しを除去した。画面を開くときの配置と、画面高さに合わせるサイズ調整は保持する。媒体変更前後の実座標と、挿入・交換・書込状態更新・排出時に位置指定を送らない条件を回帰へ追加し、layout内部検査は20条件となった。短い座標probeでは実移動そのものは再現せず、更新時の位置指定の回帰条件は修正前に失敗、修正後に成功した。
+
+Windows/Linux/macOSの`disk-ui`34件（内部表示39）、`disk-layout`1件（内部20）、`disk-zip-ui`16件は全成功・skipなし。Linux/macOSのruntime hashは前後一致。私有証拠は`FM7emu/window-position-3626-20261223/`、Windowsは`build/window-position-3626-20261223/`。
+
+修正前のLinuxコピー`linux-settings-3623-20261223-1220`はF12終了コード0、固定211ファイルhash・sink/音量/mute前後一致、Sigma/pacat/sink input残存なし。ログでは同一drive0のB→A交換と両drive排出も確認した。修正版`linux-settings-3626-20261223-1314`を新規起動し、事前help/Tcl検査成功と本体窓を確認した。次はレモンがCtrlF1で開き、任意位置へ移動してからA挿入・B交換・排出で位置が保持されるか確認する。コミット・プッシュは明示依頼後。
+
+修正版の実操作についてレモンから「問題無し」を受領し、#3626の位置保持を確認した。今回の実ログはdrive0へのA挿入、drive1へのB挿入、両driveの排出とcloseを記録し、設定中frame1063/cycles35370262は不変だった。今回のログを同一driveの交換記録とは扱わず、交換は直前コピーの記録と区別する。残る#3610/#3611は、設定を閉じた後のBASIC計算とF12終了後の入力hash・終了コード・資源回収を照合する。
+
+## 現行：ドライブパスの右寄せ・末尾表示（#3620）
+
+レモンの「修正して」により、ドライブ0/1のパス欄を右寄せに変更した。パス変更時と設定画面を開いた時は末尾を表示し、同じパスの状態更新では手動の横スクロール位置を保持する。パス値や媒体操作は変えない。遅延処理は破棄済み欄と古いパスを除外する。
+
+Windows/Linux/macOSの導入済みSigma 0.15.7で、`disk-ui.fs`（34件、内部表示検査39件）、`disk-layout.fs`（1件、内部13条件）、`disk-zip-ui.fs`（16件）がすべて成功し、skipなし。日本語・角括弧・引用符を含む長いパスの末尾表示、値保持、手動スクロール保持、交換・空欄・破棄後idleを検査した。Linux/macOSの実行体hashは前後一致。証拠は各OSの指定私有共有先`FM7emu/path-tail-3620-20261223/`とWindowsの`build/path-tail-3620-20261223/`に保存した。
+
+Linux実操作#3610は、A挿入後の取消と保持をレモンが確認し、パス欄の読みにくさを指摘した。旧UIの専用コピー`linux-settings-3285-20261223-1155`はF12で終了コード0、固定211ファイルhash全一致、sink/音量/mute一致、Sigma/pacat/sink input残存なしを確認した。
+
+修正版の専用コピー`linux-settings-3623-20261223-1220`を起動し、レモンから実表示について「確認した」を受領した。実ログではドライブ0にB、ドライブ1にAを挿入し、取消は空戻りで媒体を保持した。設定中のframe11918/cycles396559532は閉じるまで一致し、再表示時はframe12647/cycles420816278へ進んでいた。#3620/#3623の表示修正は完了し、#3610の同一ドライブ内の交換・排出・BASIC入力再開へ続く。今回の追加AGENTS指示に従い、コミット・プッシュは明示の依頼を受けてから行う。
+
 ## 現行：Linux実キー・表示・聴取を確認（#3284）
 
 レモンの実操作で、BASIC計算、GRAPH/カナ、BEEP/PLAYの聴取、BREAK、reset、focus復帰、F12終了を確認した。[実操作と記録照合](LINUX_MANUAL_VALIDATION.md)へ受領結果を記録。イベント353件/超過0、固定205ファイルhash・sink/音量/mute前後一致、最終PNGとconsoleの7/Ready、Sigma/pacat/sink input残存0を照合した。起動親を保持しなかった今回のOS数値終了コードは回収できず、ログと資源回収の確認範囲を明記した。次の起動は親を保持して終了コードを保存する。
@@ -973,7 +1117,7 @@ ROMの名前とCRC32は `ROMS.md`。`roms/` と `disks/` はGit除外。利用�
 
 - レモンへの説明と文書は自然な日本語で簡潔に。質問には先に回答し、重大な不明点を推測で実装しない。仮説・未検証を明示する。
 - 各タスク開始時に番号・名前・終了予定時刻を示す。進捗はautoのままとし数値を入れない。30分以上なら子タスクへ分割。並行可能な名前は[P]で始め、担当範囲を分ける。tque更新はメインのみ。
-- タスク完了時はGit状態と検証結果を確認し、コミット・プッシュ、リモート確認後にtqueへ記録する（2026-12-18に許可済み）。タグ作成・リリースは別途明示された場合のみ。次の実行可能な作業へ進み、レモンの判断が必要なところで確認する。
+- コミット・プッシュは最新AGENTSに従い、その依頼で明示された場合だけ行う。許可後はGit状態と検証結果を確認し、remote照合後にtqueへ記録する。タグ・リリースも別途明示された場合のみ。次の実行可能な作業へ進み、レモンの判断が必要なところで確認する。
 - 配布物は利用者が-Sign付きで作る。リリースビルドとInno Setupのスクリプトは段階7。署名はCODESIGN_CERT、実行ファイル・インストーラー・アンインストーラーが対象。
 - リポジトリ外・外部データへのアクセスは原則許可が必要。指定済みの参照先と共有先、GitHub、AppData、.configは許可範囲。
 - Sigmaはローカル変数名と語名が衝突する(大小文字を区別しない)。トップレベルでローカル変数とDOループを使わない。試験はPowerShellから実行する。
