@@ -1,5 +1,9 @@
 # 引継ぎ（2026-12-23）
 
+## IRQ併記の追加4runを受領（2026-12-24）
+
+#3826はレモンのsudo操作で`campaign-bMMrX6`を取得。4run全終了0、gap/under0／1／0／1、lost全0。Bのraw sample数1031673／1263942、報告LOST=0、monotonic時計属性成立。各runの349入力/16コード・保存gate比較・音量保持・終了資源回収が成功し、回収archive SHAも両側一致。[記録](LINUX_IRQ_SCHED_RESULTS_2026-12-24.md)を参照。次は#3827で展開コピーの全gateとIRQ区間を解析する。追加採取は開始しない。
+
 ## 現在：追加IRQ計測の準備完了、Linux端末操作へ（2026-12-24）
 
 #3819で一度限りのsched/IRQ併記4run一式を用意した。#3826はLinux側のsudo対話認証が必要なため開始できず、レモンの端末操作後に進める。コマンドは[手順](LINUX_IRQ_SCHED_PLAN.md)を参照。現行版A off/B sched+recordable IRQ/B/A各600frame、最大4run、追加や再試行は自動化しない。既定の4run完了分とは別の採取になる。
