@@ -1,5 +1,9 @@
 # 引継ぎ（2026-12-23）
 
+## 保存runtimeの利用範囲を確認（2026-12-24 18:26 JST）
+
+#3817で既存B2/B3の13078／13913 runtimeイベントを解析し、26 schedstat snapshotが累積値と整数で全一致。8供給窓の対応も検査したが、約1msの発行bucketと境界の制約があり、差をIRQ時間にしない。現在の同release kernelはCONFIG_IRQ_TIME_ACCOUNTING無効。IRQを除く厳密なCPU時計としては採用せず、旧on-CPU解析の制約を保持する。[根拠と再現](LINUX_SCHED_RUNTIME_AUDIT.md)を参照。新perf/新API/OS変更はない。割込み寄与の次段にはsched/IRQ/softirq/x86 local timer併記の別計測が必要で、既定の最大4runへ自動追加しない。
+
 ## 包絡率最適化の長時間対照を完了（2026-12-24 18:21 JST）
 
 #3813の録音なし18000frame ABBAでGEN平均6.249992%／対象process群CPU3.950419%減、全区間wall0.590024%減。事前採否基準を満たしたため#3811の製品反映を保持する。gap/under22／3／3／19、lost0。全run終了0・固定入力/音量保持・末尾論理音源/両CPU/RAM一致・資源残留なし。Linux/Windowsの72000行再集計一致。[長時間対照](ZERO_RATE_LINUX_LONG.md)を参照。反映後にも供給切れが残るため#3548/#3291/Issue1は継続。
