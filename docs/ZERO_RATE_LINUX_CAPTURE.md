@@ -20,3 +20,5 @@
 私有共有先`FM7emu/zero-rate-capture-3812-20261224`と回収展開先`zero-rate-capture-3812-evidence-20261224`へ全ログ・状態・受理PCM・録音・解析を保存した。ROMを除くアーカイブ`zero-rate-capture-3812-results-20261224.tar.gz`のSHA256はLinux/Windowsで`f46c6f6aeb641477f52b3c22ac63e0b1ba0cb6531a7d48fc1ef8252ce8c93b80`と一致した。
 
 検証は`tools/analyze-render-capture.py`、供給窓の照合は`tools/analyze-supply-budget.py`で再現する。次は録音負荷を外した18000frameの長時間対照で、GENと全process CPUの費用を比較する。#3548/#3291とIssue #1は継続。
+
+後続の[長時間対照](ZERO_RATE_LINUX_LONG.md)ではGEN6.249992%／対象process群CPU3.950419%減、gap/under22／3／3／19だったため、費用削減として製品反映を保持した。今回の録音結果を置き換えず、供給切れ解決とも扱わない。
