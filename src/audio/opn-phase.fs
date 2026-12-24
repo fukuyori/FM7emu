@@ -92,6 +92,13 @@ ALSO PC88-TIME ALSO PC88-OPN-PHASE DEFINITIONS
  repeat index repeat MOD - repeat MOD OPH-INDEX-MODULUS index - MIN TO distance
  distance TIME-MAX phase OPH>NEXT-GRID + @ - 4 / > IF TIME-RANGE-ERROR THROW THEN
  phase OPH>NEXT-GRID + @ distance 4 * + ;
+\ Internal closed-renderer path: the owner has checked the phase once per batch.
+\ Keep the full distance/range calculation, including the 32-bit index wrap.
+: OPH-NEXT-NATIVE-INNER { phase | index repeat distance -- at }
+ phase OPH>INDEX + @ TO index phase OPH>SCALE + @ 3 * TO repeat
+ repeat index repeat MOD - repeat MOD OPH-INDEX-MODULUS index - MIN TO distance
+ distance TIME-MAX phase OPH>NEXT-GRID + @ - 4 / > IF TIME-RANGE-ERROR THROW THEN
+ phase OPH>NEXT-GRID + @ distance 4 * + ;
 : OPH-WARM-RESET ( at phase -- ) OPH-BEFORE ;
 PREVIOUS PREVIOUS DEFINITIONS
 BASE !

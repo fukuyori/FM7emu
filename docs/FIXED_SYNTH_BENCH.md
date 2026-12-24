@@ -60,3 +60,5 @@ Linux Sigma 0.15.6、デバイスなし。保存診断の180frame warmup/F48-PAT
 - **B：#3435 別候補の私有比較（約20分）**。SSG sample取得とphaseの重複CHECKを別々に比較し、追加の削減余地を先に探る。clamp副作用・範囲検査・wrap・飽和fallback・公開APIは維持する。
 
 どちらもレモンの選択後に開始する。選択済み#3389は私有ベンチと比較までを完了し、製品ソースは変更していない。
+
+2026-12-24追記：レモンが#3435を選択し、Linux Sigma 0.15.7で[SSG読み取りとphaseの個別私有比較](FIXED_SYNTH_READ_PHASE_BENCH.md)を完了した。上表は0.15.6の3CLOCK候補の結果のまま保持し、新しい結果と混ぜない。その後の継続指示により、今回の2候補の[製品接続と検証](RENDER_GUARD_INTEGRATION.md)を#3434で進めた。

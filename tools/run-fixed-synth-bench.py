@@ -3,6 +3,7 @@
 import argparse
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -19,6 +20,8 @@ def main():
     for name in ('repo', 'base', 'probe', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--reps', type=int, default=1000)
+    parser.add_argument('--device-free', action='store_true',
+                        help='use the inherited environment without requiring desktop or audio endpoints')
     args = parser.parse_args()
     if sys.platform != 'linux':
         parser.error('measurement requires Linux')
@@ -37,6 +40,7 @@ def main():
     def fixed():
         return dict(environment=monitor.integrity(fixed_args),
                     probe=monitor.hashes(list(args.probe.rglob('*.fs')) + [args.probe / 'manifest.json']),
+                    probe_roms=monitor.hashes(monitor.files_under((args.probe / 'roms').resolve())),
                     inputs=monitor.hashes([Path(p) for p in prepared['inputs']]),
                     orchestration=monitor.hashes([Path(__file__).resolve()]))
     baseline = fixed()
@@ -45,10 +49,11 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     order = ['baseline', 'candidate', 'candidate', 'baseline']
     manifest = dict(runtime=subprocess.check_output([str(fixed_args.runtime), '--version'], text=True).strip(),
-                    order=order, reps=args.reps, baseline=baseline, prepared=prepared)
+                    order=order, reps=args.reps, baseline=baseline, prepared=prepared,
+                    device_free=args.device_free)
     (args.output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     monitor.subreaper()
-    env = monitor.environment()
+    env = os.environ.copy() if args.device_free else monitor.environment()
     manifest['environment'] = {key: env.get(key) for key in ('DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR', 'PULSE_SERVER')}
     (args.output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     blob_hashes = None

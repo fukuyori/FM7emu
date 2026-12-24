@@ -114,7 +114,7 @@ BM-MATRIX BYE
 '''
 
 
-def prepare(base, output, roms, codec, fixtures=None, reachability=False):
+def prepare(base, output, roms, codec, fixtures=None, reachability=False, variant='clock', definitions_only=False):
     if fixtures and not reachability:
         raise ValueError('matrix fixtures require the reachability proof copy')
     base, output, roms, codec = [p.resolve() for p in (base, output, roms, codec)]
@@ -125,11 +125,11 @@ def prepare(base, output, roms, codec, fixtures=None, reachability=False):
     inner = definition(card, 'FM-CARD-TO-INNER')
     candidate = inner.replace(': FM-CARD-TO-INNER ', ': BB-CARD-TO-INNER ', 1)
     additions = []
-    for file, name, guard in (
+    for file, name, guard in (() if variant != 'clock' else (
         ('ssg-tone.fs', 'SSG-TONE-CLOCK', ' ssg SSG-CHECK DROP\n'),
         ('ssg-noise.fs', 'SSG-NOISE-CLOCK', ' noise SSG-NOISE-CHECK DROP\n'),
         ('ssg-envelope.fs', 'SSG-ENVELOPE-CLOCK', ' envelope SSG-ENVELOPE-CHECK DROP\n'),
-    ):
+    )):
         body = definition((base / 'src/audio' / file).read_text(), name)
         # Only the body through its terminating semicolon is duplicated.
         body = body[:body.index(' ;') + 2]
@@ -137,6 +137,36 @@ def prepare(base, output, roms, codec, fixtures=None, reachability=False):
         additions.append(body.replace(': ' + name + ' ', ': BB-' + name + ' ', 1).replace(guard, ''))
         assert candidate.count(' ' + name) == 1
         candidate = candidate.replace(' ' + name, ' BB-' + name)
+    audio_overrides = {}
+    sample_word = 'FM-CARD-RENDER-SAMPLE'
+    if variant in ('ssg-read', 'ssg-phase'):
+        envelope = (base / 'src/audio/ssg-envelope.fs').read_text()
+        volume = definition(envelope, 'SSG-ENVELOPE-VOLUME')
+        assert volume.count('envelope SSG-ENVELOPE-STATE@') == 1
+        private_volume = volume.replace(': SSG-ENVELOPE-VOLUME ', ': BB-SSG-ENVELOPE-VOLUME ', 1).replace(
+            'envelope SSG-ENVELOPE-STATE@', 'envelope SE>STATE + @')
+        envelope = envelope.replace('PREVIOUS PREVIOUS DEFINITIONS', private_volume + '\nPREVIOUS PREVIOUS DEFINITIONS')
+        audio_overrides['ssg-envelope.fs'] = envelope
+        sample = definition(card, 'FM-CARD-SSG-SAMPLE-INNER')
+        assert sample.count('FM-CARD-NOISE SSG-NOISE-BIT@') == 1
+        assert sample.count('SSG-ENVELOPE-VOLUME') == 1
+        additions.append(sample.replace(': FM-CARD-SSG-SAMPLE-INNER ', ': BB-SSG-SAMPLE-INNER ', 1).replace(
+            'FM-CARD-NOISE SSG-NOISE-BIT@', 'FM-CARD-NOISE SN>STATE + @ 1 AND').replace(
+            'SSG-ENVELOPE-VOLUME', 'BB-SSG-ENVELOPE-VOLUME'))
+        additions.append(definition(card, 'FM-CARD-RENDER-SAMPLE').replace(
+            ': FM-CARD-RENDER-SAMPLE ', ': BB-RENDER-SAMPLE ', 1).replace(
+            'FM-CARD-SSG-SAMPLE-INNER', 'BB-SSG-SAMPLE-INNER'))
+        sample_word = 'BB-RENDER-SAMPLE'
+    if variant in ('phase', 'ssg-phase'):
+        phase = (base / 'src/audio/opn-phase.fs').read_text()
+        next_native = definition(phase, 'OPH-NEXT-NATIVE@')
+        assert next_native.count(' phase OPH-CHECK DROP') == 1
+        private_next = next_native.replace(': OPH-NEXT-NATIVE@ ', ': BB-OPH-NEXT-NATIVE@ ', 1).replace(
+            ' phase OPH-CHECK DROP', '', 1)
+        phase = phase.replace(': OPH-WARM-RESET ', private_next + '\n: OPH-WARM-RESET ')
+        audio_overrides['opn-phase.fs'] = phase
+        assert candidate.count('OPH-NEXT-NATIVE@') == 1
+        candidate = candidate.replace('OPH-NEXT-NATIVE@', 'BB-OPH-NEXT-NATIVE@')
     renderer = ': BB-CARD-RENDER-TO ( maincycles -- ) 384 * 625 / BB-CARD-TO-INNER ;\n'
     if reachability:
         renderer = 'VARIABLE BB-HITS\n' + renderer.replace('384 *', '1 BB-HITS +! 384 *')
@@ -147,16 +177,29 @@ def prepare(base, output, roms, codec, fixtures=None, reachability=False):
     body = body[:body.index('\n REPEAT ;') + len('\n REPEAT ;')]
     assert body.count('FM-CARD-RENDER-TO') == 1
     experiment = body.replace(': SYNTH-TO ', ': BB-SYNTH-TO ', 1).replace('FM-CARD-RENDER-TO', 'BB-CARD-RENDER-TO')
+    if variant in ('ssg-read', 'ssg-phase'):
+        assert experiment.count('FM-CARD-RENDER-SAMPLE') == 1
+        experiment = experiment.replace('FM-CARD-RENDER-SAMPLE', sample_word)
     synth = synth.replace(':NONAME ( -- ) CYCLES @ SYNTH-TO', experiment + '\n:NONAME ( -- ) CYCLES @ SYNTH-TO')
     phases = (base / 'phases.fs').read_text()
     assert phases.count('GH-MAIN BYE') == 1
     phases = phases.replace('GH-MAIN BYE', '')
+    if definitions_only:
+        # The fixed-state harness never calls window/audio/reporting entry points.
+        # Keep the original ROM warmup and patch while removing obsolete timing globals.
+        begin = phases.index('VARIABLE START-US VARIABLE PREV-GAPS')
+        warmup = phases.index('S" roms/fm7" ROM-LOAD', begin)
+        entry = phases.index(': GH-MAIN ', warmup)
+        phases = phases[:begin] + phases[warmup:entry]
     output.mkdir(parents=True, exist_ok=False)
     shutil.copytree(base / 'src', output / 'src')
     (output / 'src/fm-card.fs').write_text(card)
     (output / 'src/synth.fs').write_text(synth)
+    for filename, text in audio_overrides.items():
+        (output / 'src/audio' / filename).write_text(text)
     (output / 'definitions.fs').write_text(phases)
-    bench = BENCH
+    library = BENCH.replace('INCLUDE codec.fs', codec.read_text()) if definitions_only else BENCH
+    bench = library
     if reachability:
         bench = bench.replace(' BB-TARGET @ BB-CASE\n',
                               ' 0 BB-HITS ! BB-TARGET @ BB-CASE\n'
@@ -164,14 +207,14 @@ def prepare(base, output, roms, codec, fixtures=None, reachability=False):
                               ' ." seed-fast-calls=" BB-HITS @ . CR\n', 1)
         bench = bench.replace('." FIXED-SYNTH-BENCH-OK"', '." fast-calls=" BB-HITS @ . CR ." FIXED-SYNTH-BENCH-OK"')
     (output / 'bench.fs').write_text(bench)
-    (output / 'bench-library.fs').write_text(BENCH.replace('BB-RUN BYE', ''))
+    (output / 'bench-library.fs').write_text(library.replace('BB-RUN BYE', ''))
     if fixtures:
         fixture_text = fixtures.read_text()
         fixture = definition(fixture_text, 'AT-CARD!') + '\n' + definition(fixture_text, 'AT-FIXTURE')
         fixture = fixture.replace(' PT-VALID? AT-CHECK AT-TARGET @ PT-READY? AT-CHECK\n AT-TARGET @ PT-KERNEL-HOST-VALID? AT-CHECK', '')
         if 'AT-CHECK' in fixture:
             raise ValueError('fixture guard layout changed')
-        (output / 'matrix.fs').write_text(BENCH.replace('BB-RUN BYE', '') + MATRIX_PREFIX + fixture + MATRIX_SUFFIX)
+        (output / 'matrix.fs').write_text(library.replace('BB-RUN BYE', '') + MATRIX_PREFIX + fixture + MATRIX_SUFFIX)
     shutil.copyfile(codec, output / 'codec.fs')
     (output / 'roms').symlink_to(roms, target_is_directory=True)
     (output / 'build').mkdir()
@@ -180,8 +223,8 @@ def prepare(base, output, roms, codec, fixtures=None, reachability=False):
         paths.append(fixtures.resolve())
     (output / 'manifest.json').write_text(json.dumps(dict(
         inputs={str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()},
-        candidate='fast renderer only: three SSG clock entry checks removed; public/first-sample guards retained',
-        state_bytes=35784, reachability=reachability,
+        candidate=variant, public_and_first_sample_guards_retained=True,
+        state_bytes=35784, reachability=reachability, definitions_only=definitions_only,
         policy='private copy, no device, fixed seed decoded outside timing'), indent=2) + '\n')
     print(output)
 
@@ -192,5 +235,9 @@ if __name__ == '__main__':
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--fixtures', type=Path)
     parser.add_argument('--reachability', action='store_true', help='proof copy only, never for performance runs')
+    parser.add_argument('--variant', choices=('clock', 'ssg-read', 'phase', 'ssg-phase'), default='clock',
+                        help='one isolated private candidate; default preserves the earlier three-clock experiment')
+    parser.add_argument('--definitions-only', action='store_true',
+                        help='omit unused legacy timing/window/report entry points, retaining ROM warmup and patch')
     args = parser.parse_args()
-    prepare(args.base, args.output, args.roms, args.codec, args.fixtures, args.reachability)
+    prepare(args.base, args.output, args.roms, args.codec, args.fixtures, args.reachability, args.variant, args.definitions_only)

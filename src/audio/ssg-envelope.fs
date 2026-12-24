@@ -72,5 +72,17 @@ ALSO PC88-SSG ALSO PC88-SSG-ENVELOPE DEFINITIONS
   alternate IF attack state 5 RSHIFT 1 AND XOR TO attack THEN
   state 31 AND attack IF 0 ELSE 31 THEN XOR
  THEN ;
+\ The closed renderer has validated this context. Preserve output()'s clamp.
+: SSG-ENVELOPE-VOLUME-INNER { envelope | state shape cont attack alternate hold -- level }
+ envelope SE>STATE + @ TO state
+ envelope SE>REGS + @ 13 + C@ TO shape
+ shape 3 RSHIFT 1 AND TO cont shape 2 RSHIFT 1 AND TO attack
+ shape 1 RSHIFT 1 AND TO alternate shape 1 AND TO hold
+ hold cont 1 XOR OR state 32 >= AND IF
+  32 envelope SE>STATE + ! attack alternate XOR cont AND IF 31 ELSE 0 THEN
+ ELSE
+  alternate IF attack state 5 RSHIFT 1 AND XOR TO attack THEN
+  state 31 AND attack IF 0 ELSE 31 THEN XOR
+ THEN ;
 PREVIOUS PREVIOUS DEFINITIONS
 BASE !
