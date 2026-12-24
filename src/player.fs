@@ -88,20 +88,29 @@ DEFER PLAYER-COMMAND ( -- ) :NONAME ." sigma play.fs" ; IS PLAYER-COMMAND
  ."   --fm            Enable the FM sound card explicitly" CR
  ."   --fm-engine NAME Select forth (default) or native (Sigma YMFM)" CR
  ."   --keypad-joystick Use keypad directions, 0/decimal buttons (default: numeric)" CR
+ ."   --keymap NAME   Keyboard profile: standard (default) or mac" CR
  ."   --trace-disk-ui Legacy option; accepted without tracing" CR
  ."   --png FILE      Save the final 640x200 image" CR
  ."   --scale N       Window scale, 1-3 (default: 1; 640x400)" CR
  ."   --help          Show this help" CR
- ." Keys by JIS position; PF1-PF10: F1-F10. F11: BREAK, Ctrl+F11: reset, F12: quit." CR
+ ." Keys by JIS position; PF1-PF10: F1-F10. F12: quit." CR
+ ." Standard: F11 or Shift+Backspace: BREAK; Ctrl+F11: reset; Ctrl+F1: settings." CR
+ ." Mac: Option+F1: settings; Option+F2: kana; Option+F3: BREAK; Option+F11: reset." CR
+ ." Mac host shortcuts use Option alone; use the ABC input source." CR
  ." Reset stops text-file input." CR
- ." Ctrl+F1: media and gamepad settings. Settings pause emulation." CR
- ." Left Alt: GRAPH; right Alt: kana toggle; End: DUP; Ctrl+Delete: EL." CR
+ ." Settings pause emulation. Left Alt/Option: GRAPH." CR
+ ." Standard kana: right Alt or Shift+left Alt; release both before typing." CR
+ ." End: DUP; Ctrl+Delete: EL." CR
  ." Shift+Home: CLS; Ctrl+Backspace: INS. Insert/CapsLock unused." CR
  ." Keypad joystick: 8/2/4/6 directions, 7/9/1/3 diagonals, 5 neutral, 0/decimal buttons." CR ;
 : PLAYER-NUMBER ( address length -- n )
  S>NUMBER? 0= IF PLAYER-ARG-ERROR THROW THEN
  DROP DUP 1 < IF PLAYER-ARG-ERROR THROW THEN ;
+: PLAYER-KEYMAP! ( address length -- )
+ 2DUP S" standard" COMPARE 0= IF 2DROP FALSE HOST-MAC-KEYS ! EXIT THEN
+ S" mac" COMPARE 0= IF TRUE HOST-MAC-KEYS ! EXIT THEN PLAYER-ARG-ERROR THROW ;
 : PLAYER-OPTION ( address length -- )
+ 2DUP S" --keymap" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-KEYMAP! EXIT THEN
  2DUP S" --fm-engine" COMPARE 0= IF
   2DROP NEXT-ARG
   2DUP S" forth" COMPARE 0= IF 2DROP 0 FM-ENGINE! EXIT THEN

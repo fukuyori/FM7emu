@@ -2,6 +2,40 @@
 
 配置は利用者の承認済み。操作一覧は [README.md](../README.md)、変換の実装は `src/host-keys.fs` と `src/host-modes.fs`。
 
+## キー割当の選択
+
+`--keymap standard`は従来の割当で、省略時も使う。Windows・Linuxの操作は変わらない。Macでは次のように専用の割当を明示する。OSによる自動選択は行わない。
+
+```sh
+sigma play.fs --keymap mac
+```
+
+| 操作 | 標準割当 | Mac割当 |
+|---|---|---|
+| PF1～PF10 | F1～F10 | F1～F10 |
+| 設定画面 | Ctrl＋F1 | Option＋F1 |
+| カナ／英数切替 | 右Alt、Shift＋左Alt | Option＋F2 |
+| BREAK | F11、Shift＋Backspace | Option＋F3 |
+| リセット | Ctrl＋F11 | Option＋F11 |
+| 正常終了 | F12 | F12 |
+| GRAPH | 左Alt | 左Option |
+
+MacのOptionは左右どちらでも使える。Option＋Fキーの本体操作にはCtrl・Shift・Commandを重ねない。操作に使ったF1～F3はPFキーへ重ねて送らず、長押しでは切替やリセットを繰り返さない。Macの旧Shift＋左Option、右Option単独、Shift＋Backspaceの代替操作は上表のOption併用に置き換わる。
+
+通常文字、編集キー、テンキーは両割当で共通。Macの左Option＋文字はShiftの有無でGRAPH文字を変えない。Mac割当ではCommandを重ねたキーはFM-7へ送らない。InsertとCapsLockは使わず、Fnや「あいう」キーもFM-7操作には割り当てない。
+
+設定画面を開いた後のTab・Enter・Escapeによる操作は従来どおりで、Escapeで閉じる／取消を行う。表のOption＋F1は本体から設定画面を開くキーであり、画面内のフォーカス移動キーではない。
+
+## カナとBREAK
+
+どちらの割当でも、カナ切替は押したときに一度だけ行う。カナモードでAを押すと「チ」、英数モードでは「a」を入力できる。
+
+標準割当のShift＋左Altは左右どちらのShiftでも使える。同時押し中は文字やPFキーを送らないため、両キーを離してから文字を入力する。長押しや右Altとの重ね押しでは繰り返し切り替えない。
+
+標準割当のShift＋Backspaceも左右どちらのShiftでも使える。Ctrlなしで押している間だけBREAKとなり、削除文字は送らない。通常のBackspaceは削除、Ctrl＋BackspaceとCtrl＋Shift＋BackspaceはINSを維持する。Mac割当のShift＋BackspaceはBREAKではなく、通常のBackspace入力となる。
+
+Mac側の入力ソースは英数（ABC）にする。2026-12-23の実操作では、Mac側が「ひらがな」のときは文字入力でIME窓が開き、ABCへ切り替えた後は問題がないことをレモンが確認した。これは旧割当での入力条件の確認であり、新しいOption＋Fキー一式の実操作結果とは区別する。Macの入力ソースやショートカット設定は自動変更しない。
+
 ## 根拠
 
 富士通『FM-7 ユーザーズマニュアル システム仕様』のスキャンを画像として読み、次の内容を確認した。
@@ -70,4 +104,4 @@ Windows/Linux/macOSで各41ファイル3447項目合格、スキップなし。�
 
 各OSのROM・ディスク原本のハッシュを保持し、同じソースを指定リポジトリへ反映した。証拠は私有共有先`FM7emu/keypad-3073`。ソースZIPのSHA256は`59274b771ff3480038ab56761751475e3e7ff74c7718f9b8b5aaafce62ff38df`。対応ソフトを使う実操作は#3077でレモンが確認する。
 
-PCゲームパッドは#3076の案1承認後、押して登録する設定画面と2端子への入力を実装した。Ctrl＋F1→「ゲームパッド設定…」で割当と保存を行う。現在の仕様・検証結果・実操作#3090は[GAMEPAD.md](GAMEPAD.md)を参照。上記3447項目はテンキー実装時の記録で、ゲームパッド追加後は3OS各3525項目が合格した。
+PCゲームパッドは#3076の案1承認後、押して登録する設定画面と2端子への入力を実装した。設定画面（標準割当はCtrl＋F1、Mac割当はOption＋F1）の「ゲームパッド設定…」で割当と保存を行う。現在の仕様・検証結果・実操作#3090は[GAMEPAD.md](GAMEPAD.md)を参照。上記3447項目はテンキー実装時の記録で、ゲームパッド追加後は3OS各3525項目が合格した。
