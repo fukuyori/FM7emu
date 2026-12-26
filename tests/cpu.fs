@@ -56,6 +56,12 @@ T{ $1000 ORG $10 B, $86 B, ['] STEP CATCH R.PC @ -> BAD-OPCODE $1000 }T
 T{ $1000 ORG $11 B, $8E B, ['] STEP CATCH R.PC @ -> BAD-OPCODE $1000 }T
 
 \ ---- Flags (CC = E F H I N Z V C)
+\ F-only masks must normalize the previous ALU result in F.NZ just like CC!
+T{ $1000 ORG $1A B, $40 B, $A1 CC! $8134 F.NZ ! CY R.PC @ CC@ F.NZ @ -> 3 $1002 $E9 $8000 }T
+T{ $1000 ORG $1C B, $BF B, $52 CC! $4134 F.NZ ! CY R.PC @ CC@ F.NZ @ -> 3 $1002 $12 1 }T
+T{ $1000 ORG $1A B, $04 B, $81 CC! CY CC@ -> 3 $85 }T \ ORCC: set Z
+T{ $1000 ORG $1C B, $FB B, $85 CC! CY CC@ -> 3 $81 }T \ ANDCC: clear Z
+
 : OP-A ( a cc opcode operand -- ) \ an immediate operation on A
  $1000 ORG SWAP B, B, CC! R.A ! STEP ;
 : A&CC ( -- a hnzvc ) R.A @ CC@ $2F AND ;

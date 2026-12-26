@@ -363,8 +363,9 @@ $1D OP: 2 +CY R.B @ 128 AND IF 255 ELSE 0 THEN R.A ! D@ NZ16 DROP ;OP
 $3A OP: 3 +CY R.X @ R.B @ + 65535 AND R.X ! ;OP \ ABX
 $3D OP: 11 +CY R.A @ R.B @ * DUP D! DUP 128 AND 0<> 1 AND F.C ! 0= Z! ;OP \ MUL: N stays
 $12 OP: 2 +CY ;OP \ NOP
-$1A OP: 3 +CY FETCH CC@ OR CC! ;OP \ ORCC
-$1C OP: 3 +CY FETCH CC@ AND CC! ;OP \ ANDCC
+\ FIRQ-only masks still need the canonical N/Z representation produced by CC!.
+$1A OP: 3 +CY FETCH DUP $40 = IF DROP 1 F.F ! N? Z? NZ! ELSE CC@ OR CC! THEN ;OP \ ORCC
+$1C OP: 3 +CY FETCH DUP $BF = IF DROP 0 F.F ! N? Z? NZ! ELSE CC@ AND CC! THEN ;OP \ ANDCC
 
 \ ---- Software interrupts, RTI, CWAI, SYNC.
 \ Fix: the C++ source does not push CC in SWI/CWAI nor pull it in RTI, sets I and F in SWI2 and

@@ -9,6 +9,8 @@ VARIABLE BASIC-VISIBLE
  \ immediate synthesis/IRQ delivery between frames. Card I/O still syncs fully.
  FM-CARD-PRESENT @ IF FM-CARD-NEXT CYCLES @ <= IF MAIN-FM-SYNC THEN THEN ;
 : MAIN-IO-READ ( address -- byte )
+ \ Poll the sub CPU directly, sampling both status and FDC presence on each read.
+ DUP $FD05 = IF DROP SUB-STATUS FDC-PRESENT @ 0= IF 1 OR ELSE 1 INVERT AND THEN EXIT THEN
  DUP $FF00 >= IF DUP $FFE0 >= IF CPU-RAM @ + ELSE $FE00 - BOOT-ROM + THEN C@ EXIT THEN
  DUP $FC00 $FD00 WITHIN IF
   DUP $FC80 < IF CPU-RAM @ + C@ ELSE
@@ -27,7 +29,6 @@ VARIABLE BASIC-VISIBLE
    CYCLES @ TIMER-TO MAIN-IRQ-STATUS ENDOF
   $FD04 OF MAIN-FIRQ-STATUS ENDOF
   $FD0E OF PSG-DATA@ ENDOF
-  $FD05 OF SUB-STATUS FDC-PRESENT @ 0= IF 1 OR ELSE 1 INVERT AND THEN ENDOF
   $FD0F OF BASIC-ROM-ON $FF ENDOF
   \ Unimplemented ports use a provisional $FF, not a verified hardware value.
   $FF SWAP
