@@ -33,7 +33,9 @@ VARIABLE RUN-LIMIT                \ RUN-UNTIL stops at this cycle
  CREATE IMMEDIATE 0 PARSE DUP , HERE SWAP DUP ALLOT MOVE ALIGN DOES> DUP CELL+ SWAP @ EVALUATE ;
 
 TEXT: +CY ( n -- ) CYCLES +!
-TEXT: FETCH ( -- byte ) R.PC @ DUP 1+ 65535 AND R.PC ! DUP 8 RSHIFT CELLS READ-PAGES @ + @ DUP IF + C@ ELSE DROP IO-READ THEN
+\ Advance PC before the bus read so an I/O handler sees the next address.
+TEXT: FETCH-AT-PC ( pc -- byte ) DUP 1+ 65535 AND R.PC ! DUP 8 RSHIFT CELLS READ-PAGES @ + @ DUP IF + C@ ELSE DROP IO-READ THEN
+TEXT: FETCH ( -- byte ) R.PC @ FETCH-AT-PC
 : FETCH16 ( -- n ) FETCH 8 LSHIFT FETCH OR ;
 TEXT: SEXT8 ( byte -- n ) DUP 128 AND 2* -
 TEXT: D@ ( -- n ) R.A @ 8 LSHIFT R.B @ OR
@@ -405,7 +407,7 @@ $11 OP: 1 +CY FETCH CELLS OPCODES-11 + @ EXECUTE ;OP
  TRUE ;
 
 \ ---- Running
-TEXT: EXECUTE-ONE ( -- ) R.PC @ OP-PC ! FETCH CELLS OPCODES + @ EXECUTE
+TEXT: EXECUTE-ONE ( -- ) R.PC @ DUP OP-PC ! FETCH-AT-PC CELLS OPCODES + @ EXECUTE
 : STEP ( -- ) INT-LINES @ IF SERVICE 0= IF EXIT THEN THEN EXECUTE-ONE ; \ one instruction or interrupt entry
 : RUN-UNTIL ( cycle -- ) \ whole instructions until CYCLES reaches the cycle
  RUN-LIMIT !

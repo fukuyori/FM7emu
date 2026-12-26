@@ -258,5 +258,20 @@ T{ SUB-CPU CPU-SWITCH R.B @ CYCLES @ R.A @ -> 10 50 $22 }T
 \ A line of the CPU that does not run goes into its context
 T{ MAIN-CPU CPU-SWITCH SUB-CPU IRQ-ON INT-LINES @ SUB-CPU CPU-SWITCH INT-LINES @ -> 0 4 }T
 SUB-CPU IRQ-OFF MAIN-CPU CPU-SWITCH
+
+\ ---- Fetch LDA #$5A across the wrap. I/O sees PC advanced and OP-PC fixed.
+\ STOP-RUN on the opcode must still allow the operand and instruction to finish.
+: FETCH-IO ( address -- byte )
+ CASE
+  $FFFF OF T{ R.PC @ OP-PC @ -> 0 $FFFF }T STOP-RUN $86 ENDOF
+  0 OF T{ R.PC @ OP-PC @ -> 1 $FFFF }T $5A ENDOF
+  ABORT" unexpected fetch address"
+ ENDCASE ;
+: FETCH-INIT ( -- ) $FFFF R.PC ! 0 OP-PC ! 0 R.A ! 0 CYCLES ! ;
+' FETCH-IO IO-READ-XT ! $FF 1 MAP-IO 0 1 MAP-IO
+FETCH-INIT STEP
+T{ R.A @ R.PC @ CYCLES @ -> $5A 1 2 }T
+FETCH-INIT 100 RUN-UNTIL
+T{ R.A @ R.PC @ CYCLES @ RUN-LIMIT @ -> $5A 1 2 0 }T
 PREVIOUS
 CHECK-DONE
