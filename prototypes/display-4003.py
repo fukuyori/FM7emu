@@ -8,28 +8,17 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FAST = """ VIDEO-MULTIPAGE @ $70 AND 0= IF
-  SUB-VRAM-OFFSET @ { offset }
-  16000 0 DO
-   vram I offset + $3FFF AND + { addr }
-   addr C@ CELLS VIDEO-EXPAND + @
-   addr $4000 + C@ CELLS VIDEO-EXPAND + @ 1 LSHIFT OR
-   addr $8000 + C@ CELLS VIDEO-EXPAND + @ 2 LSHIFT OR
-   VIDEO-PIXELS I 8 * + !
-  LOOP EXIT
- THEN
-"""
 
 
 def prepare(folder, fast):
     shutil.copytree(ROOT / "src", folder / "src")
     path = folder / "src/video.fs"
-    if fast:
+    if not fast:
+        # Reconstruct the pre-4013 renderer in A. B uses the product unchanged.
         source = path.read_text(encoding="utf8")
-        marker = " 16000 0 DO"
-        if source.count(marker) != 1:
-            raise ValueError("unexpected video renderer")
-        path.write_text(source.replace(marker, FAST + marker), encoding="utf8")
+        start = source.index(" VIDEO-MULTIPAGE @ $70 AND 0= IF", source.index(": VIDEO-RENDER "))
+        end = source.index("\n 16000 0 DO", start) + 1
+        path.write_text(source[:start] + source[end:], encoding="utf8")
     shutil.copy(ROOT / "prototypes/display-4003.fs", folder)
     (folder / "tests").mkdir()
     for name in ("check.fs", "video.fs"):

@@ -59,6 +59,17 @@ CREATE VIDEO-EXPAND 256 CELLS ALLOT
  \ implementation policy; electrical output during blanking is not verified.
  SUB-DISPLAY-ENABLED @ 0= IF VIDEO-PIXELS VIDEO-WIDTH VIDEO-HEIGHT * 8 FILL EXIT THEN
  SUB-CPU CPU-RAM CPU-FIELD @ { vram }
+ \ Bits 4..6 mask displayed planes. Bits 0..2 affect CPU access only.
+ VIDEO-MULTIPAGE @ $70 AND 0= IF
+  SUB-VRAM-OFFSET @ { offset }
+  16000 0 DO
+   vram I offset + $3FFF AND + { addr }
+   addr C@ CELLS VIDEO-EXPAND + @
+   addr $4000 + C@ CELLS VIDEO-EXPAND + @ 1 LSHIFT OR
+   addr $8000 + C@ CELLS VIDEO-EXPAND + @ 2 LSHIFT OR
+   VIDEO-PIXELS I 8 * + !
+  LOOP EXIT
+ THEN
  16000 0 DO
   I SUB-VRAM-OFFSET @ + $3FFF AND { position }
   vram position 0 VIDEO-PLANE-BITS
