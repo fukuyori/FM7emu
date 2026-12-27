@@ -1,5 +1,18 @@
 # ディスクゲームの互換性調査
 
+## Game Pack 1と同梱ROM（2026-12-28、#4078）
+
+Windows配布版の7032代替ROM一式では、Game Pack 1をドライブ0に挿入しても1,200フレーム後の画面は7T-BASICのReadyだった。メニューを使う場合は、[起動用ROMの切り替え](ROMS.md)に従い、手元のF-BASIC 3.0を含むFM-7用の一式を `--roms DIR` で指定する。
+
+同じ読み取り専用ZIPと同じ起動ROM・サブROM・漢字ROMで、BASIC ROMだけを替えた。どちらも11フレームで0100のIPLに入り、104フレームでFEEAからBASICに移った。移行時点でFD1Bの読取は5,120回、下位32 KiBのRAMのCRC32は7405A171で一致した。
+
+| BASIC ROM | 入口 | 1,200フレームまでのFD1B読取 | 漢字ポートFD22読取 | 画面 |
+|---|---|---:|---:|---|
+| 同梱7T-BASIC | 8586 | 5,120回 | 0回 | Ready |
+| 手元のF-BASIC 3.0 | 848B | 8,704回 | 976回 | ゲームメニュー |
+
+F-BASIC側では150フレームでディスクの読取が再開し、メニューPNGは#4040の代替漢字ROM使用時と全バイト一致した。起動の差はBASICへの移行後に現れる。7T-BASIC内部で追加読込に進まない理由の特定には、両BASICの起動処理の分岐をさらに追う必要がある。ローカルの比較記録は `build/diag4078/altdraw.log` と `Fdraw.log`。ZIPのSHA256は試験前後で一致した。
+
 ## 標準2D WRITE TRACKと新規FORMAT（2026-12-21、#3343）
 
 製品FDCで空imageからの新規FORMATを検証した。Hydlide IIとWizardryの各80trackすべてerror0・Lost Data0。Hydlideは続く初期化3sectorの書込み・同一パス保存後、新規媒体で`FMT03347`を作成・保存し、別processで名前と属性13/12/12を読み直して本編mapへ到達した。Wizardryは1248sectorのコピーもerror0で複製完了画面を確認し、保存D77の対象payloadが元媒体と全byte一致した。
