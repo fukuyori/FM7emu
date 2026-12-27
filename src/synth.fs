@@ -14,9 +14,18 @@ DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
 : SYNTH-STORE ( sample -- )
  SYNTH-COUNT @ 4096 = IF SYNTH-FLUSH THEN
  SYNTH-SAMPLES SYNTH-COUNT @ 2* + SYNTH-LE! 1 SYNTH-COUNT +! ;
-: SYNTH-PSG-TO { tick | steps -- }
+
+VARIABLE SYNTH-PENDING
+: SYNTH-TONES ( steps -- )
+ 3 0 DO DUP I PSG-TONE-STEPS LOOP DROP ;
+: SYNTH-COMMIT-TONES ( -- )
+ SYNTH-PENDING @ ?DUP IF 0 SYNTH-PENDING ! SYNTH-TONES THEN ;
+: SYNTH-PSG-TO { tick silent | steps -- }
  YM-DIV @ tick YM-CYCLE @ - + 8 /MOD TO steps YM-DIV !
- steps IF 3 0 DO steps I PSG-TONE-STEPS LOOP steps PSG-NOISE-STEPS steps PSG-ENVELOPE-STEPS THEN
+ steps IF
+  silent IF steps SYNTH-PENDING +! ELSE steps SYNTH-TONES THEN
+  steps PSG-NOISE-STEPS steps PSG-ENVELOPE-STEPS
+ THEN
  tick YM-CYCLE ! ;
 : SYNTH-BATCH-READY? { target index sample-tick guarded -- flag }
  target index <= index 0<= OR IF FALSE EXIT THEN
@@ -32,13 +41,13 @@ DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
   sample-tick FM-CARD-HZ 2000000 */ FM-CARD-CLOCK @ <> IF FALSE EXIT THEN
   FM-CARD-BATCH-READY?
  ELSE TRUE THEN ;
-: SYNTH-TO { cpu-tick | target index raw sample sample-tick fm-sample first fast guarded psg-zero -- }
+: SYNTH-RENDER { cpu-tick | target index raw sample sample-tick fm-sample first fast guarded psg-zero -- }
  cpu-tick 48000 2000000 */ TO target
  TRUE TO first FALSE TO fast FALSE TO guarded FALSE TO psg-zero
  BEGIN SYNTH-INDEX @ target < WHILE
   SYNTH-INDEX @ 1+ TO index
   fast IF
-   index 128 * 5 / YM-CYCLE @ MAX SYNTH-PSG-TO index 125 * 3 / TO sample-tick
+   index 128 * 5 / YM-CYCLE @ MAX psg-zero SYNTH-PSG-TO index 125 * 3 / TO sample-tick
    psg-zero IF 0 ELSE PSG-SAMPLE THEN TO raw
   ELSE
    index PSG-HZ 48000 */ YM-CYCLE @ MAX PSG-TO index 2000000 48000 */ TO sample-tick
@@ -67,6 +76,9 @@ DEFER SYNTH-SINK ( address frames -- ) ' 2DROP IS SYNTH-SINK
    THEN
   THEN
  REPEAT ;
+\ Include the PSG step preceding a failing FM sample.
+: SYNTH-TO ( cpu-tick -- )
+ ['] SYNTH-RENDER CATCH SYNTH-COMMIT-TONES THROW ;
 :NONAME ( -- ) CYCLES @ SYNTH-TO ; IS SOUND-SYNC
 : SYNTH-RESET ( -- )
  PSG-RESET BEEP-RESET FM-CARD-RESET

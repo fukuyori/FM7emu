@@ -15,27 +15,20 @@ def replace_once(source, old, new):
     return source.replace(old, new)
 
 
-def candidate(source, variant):
-    # The closed batch has no sink or timer callbacks. Outside it, including
-    # a reentrant first-sample flush, the pending count is always zero.
-    source = replace_once(source, ": SYNTH-PSG-TO { tick | steps -- }", r"""
-VARIABLE SYNTH-PENDING
-: SYNTH-TONES ( steps -- )
- 3 0 DO DUP I PSG-TONE-STEPS LOOP DROP ;
-: SYNTH-COMMIT-TONES ( -- )
- SYNTH-PENDING @ ?DUP IF 0 SYNTH-PENDING ! SYNTH-TONES THEN ;
-: SYNTH-PSG-TO { tick silent | steps -- }""")
-    source = replace_once(source, "steps IF 3 0 DO steps I PSG-TONE-STEPS LOOP steps PSG-NOISE-STEPS steps PSG-ENVELOPE-STEPS THEN",
-                          """steps IF
-  silent IF steps SYNTH-PENDING +! ELSE steps SYNTH-TONES THEN
-  steps PSG-NOISE-STEPS steps PSG-ENVELOPE-STEPS
- THEN""")
-    source = replace_once(source, "MAX SYNTH-PSG-TO", "MAX psg-zero SYNTH-PSG-TO")
-    source = replace_once(source, ": SYNTH-TO {", ": SYNTH-RENDER {")
-    source = replace_once(source, ":NONAME ( -- ) CYCLES", r"""\ Include the PSG step preceding a failing FM sample.
-: SYNTH-TO ( cpu-tick -- )
- ['] SYNTH-RENDER CATCH SYNTH-COMMIT-TONES THROW ;
-:NONAME ( -- ) CYCLES""")
+def variant_source(source, variant):
+    if variant == "A":
+        # Restore the original per-sample loop in the comparison copy only.
+        start = source.index("\nVARIABLE SYNTH-PENDING")
+        end = source.index(": SYNTH-BATCH-READY?", start)
+        source = source[:start] + """: SYNTH-PSG-TO { tick | steps -- }
+ YM-DIV @ tick YM-CYCLE @ - + 8 /MOD TO steps YM-DIV !
+ steps IF 3 0 DO steps I PSG-TONE-STEPS LOOP steps PSG-NOISE-STEPS steps PSG-ENVELOPE-STEPS THEN
+ tick YM-CYCLE ! ;
+""" + source[end:]
+        source = replace_once(source, "MAX psg-zero SYNTH-PSG-TO", "MAX SYNTH-PSG-TO")
+        source = replace_once(source, ": SYNTH-RENDER {", ": SYNTH-TO {")
+        start = source.index("\\ Include the PSG step")
+        return source[:start] + source[source.index(":NONAME ( -- ) CYCLES", start):]
     if variant == "bad-step":
         return replace_once(source, "IF 0 SYNTH-PENDING !", "IF 1+ 0 SYNTH-PENDING !")
     if variant == "bad-throw":
@@ -46,9 +39,9 @@ VARIABLE SYNTH-PENDING
 
 def prepare(folder, variant):
     shutil.copytree(ROOT / "src", folder / "src")
-    if variant != "A":
+    if variant != "B":
         path = folder / "src/synth.fs"
-        path.write_bytes(candidate(path.read_text(encoding="utf8"), variant).encode())
+        path.write_bytes(variant_source(path.read_text(encoding="utf8"), variant).encode())
 
 
 def run(folder, *args):

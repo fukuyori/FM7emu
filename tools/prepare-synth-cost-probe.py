@@ -63,6 +63,8 @@ def prepare(project, phases, output, component, mode):
             path = output/path
             source = path.read_text()
             body = bench_tools.definition(source,name)
+            if component == 'psg-advance' and 'tick silent |' in body:
+                argument = 'dp-value dp-silent'
             raw = body.replace(': '+name+' ', ': DP-RAW-'+name+' ',1)
             source = source.replace(body,raw+'\n'+wrapper(name,argument,returns,mode),1)
             path.write_text(source)

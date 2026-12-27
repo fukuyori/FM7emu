@@ -173,13 +173,20 @@ def prepare(base, output, roms, codec, fixtures=None, reachability=False, varian
     marker = ': FM-CARD-TO { maincycles'
     assert card.count(marker) == 1
     card = card.replace(marker, '\n'.join(additions) + '\n' + candidate + '\n' + renderer + marker)
-    body = definition(synth, 'SYNTH-TO')
+    # Keep the exception/commit wrapper when cloning the split renderer.
+    split = ': SYNTH-RENDER ' in synth
+    render = 'SYNTH-RENDER' if split else 'SYNTH-TO'
+    body = definition(synth, render)
     body = body[:body.index('\n REPEAT ;') + len('\n REPEAT ;')]
     assert body.count('FM-CARD-RENDER-TO') == 1
-    experiment = body.replace(': SYNTH-TO ', ': BB-SYNTH-TO ', 1).replace('FM-CARD-RENDER-TO', 'BB-CARD-RENDER-TO')
+    experiment = body.replace(': ' + render + ' ', ': BB-' + render + ' ', 1).replace('FM-CARD-RENDER-TO', 'BB-CARD-RENDER-TO')
     if variant in ('ssg-read', 'ssg-phase'):
         assert experiment.count('FM-CARD-RENDER-SAMPLE') == 1
         experiment = experiment.replace('FM-CARD-RENDER-SAMPLE', sample_word)
+    if split:
+        wrapper = definition(synth, 'SYNTH-TO')
+        experiment += '\n' + wrapper.replace(': SYNTH-TO ', ': BB-SYNTH-TO ', 1).replace(
+            "['] SYNTH-RENDER", "['] BB-SYNTH-RENDER")
     synth = synth.replace(':NONAME ( -- ) CYCLES @ SYNTH-TO', experiment + '\n:NONAME ( -- ) CYCLES @ SYNTH-TO')
     phases = (base / 'phases.fs').read_text()
     assert phases.count('GH-MAIN BYE') == 1
