@@ -1,5 +1,9 @@
 # 引継ぎ（2026-12-27）
 
+## #2804 段階7の文書・配布スクリプト・インストーラーを完了
+
+[文書と版管理](version-update-checklist.md)、[リリースビルド](../scripts/release-build.ps1)、[Inno Setupと署名処理](../scripts/build-installer.ps1)の作業が完了したため、#2803 への依存を解除した。段階6の残件は #2803 で継続する。実証明書による署名と実際の導入・削除の検証は、配布作成・導入の指示時に行う。
+
 ## #2956 FM音源カードの接続を完了
 
 YM2203のFM・SSG、I/O、割り込みの接続と[音源の選択・動作検証](NATIVE_AUDIO_PRODUCT_RESULTS.md)、[レモンによる聴取確認](CARD_LISTENING_WINDOWS.md)が完了した。#3070 と #3548 を含む配下の全タスクを完了した。
