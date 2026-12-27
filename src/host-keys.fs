@@ -100,6 +100,7 @@ INCLUDE src/host-modes.fs
  HOST-PRESSED scan + C@ 0= IF
   1 HOST-PRESSED scan + C! 0 HOST-WAIT scan CELLS + ! scan HOST-LAST-KEY !
  THEN ;
+: HOST-REPEAT-DELAY ( first? -- frames ) IF 42 ELSE 4 THEN ;
 : HOST-KEY-TICK { scan | timer -- }
  scan HOST-LAST-KEY @ <> IF EXIT THEN
  HOST-WAIT scan CELLS + TO timer
@@ -109,10 +110,51 @@ INCLUDE src/host-modes.fs
  KEY-PENDING @ IF EXIT THEN
  scan HOST-CODE DUP 0< IF DROP -1 timer ! EXIT THEN KEY-SEND
  scan SC-F1 SC-F1 10 + WITHIN HOST-REPEAT-ENABLED @ 0= OR IF -1 ELSE
-  HOST-PRESSED scan + C@ 1 = IF 2 HOST-PRESSED scan + C! 42 ELSE 4 THEN
+  HOST-PRESSED scan + C@ 1 = DUP IF 2 HOST-PRESSED scan + C! THEN HOST-REPEAT-DELAY
  THEN timer ! ;
+\ Each assignment waits for the same key latch as physical input. A short tap
+\ can survive a busy latch, but unplugging or changing a binding cancels it.
+\ 0 = released, -1 = new press owed, -2 = held without repeat, >0 = repeat due frame.
+VARIABLE HOST-PAD-FRAME
+CREATE HOST-PAD-DIRECTION-ORDER 32 C, 34 C, 38 C, 39 C, 33 C, 35 C, 36 C, 37 C,
+: HOST-PAD-ORDER ( i -- slot )
+ DUP 32 >= IF 32 - HOST-PAD-DIRECTION-ORDER + C@ THEN ;
+: HOST-PAD-DEADLINE { down due -- next }
+ due -1 = IF -1 EXIT THEN
+ down 0= IF 0 EXIT THEN
+ due 0= IF -1 EXIT THEN
+ HOST-REPEAT-ENABLED @ IF due ELSE -2 THEN ;
+: HOST-PAD-KEYS-TICK { | assigned raw slot idx timer due chosen oldest down -- }
+ HOST-PAD-ASSIGNED @ HOST-PAD-ASSIGNED CELL+ @ OR 0= IF EXIT THEN
+ 1 HOST-PAD-FRAME +!
+ -1 TO chosen HOST-PAD-FRAME @ 1+ TO oldest
+ 2 0 DO
+  HOST-PAD-ASSIGNED I CELLS + @ TO assigned
+  assigned IF
+   I HOST-PAD-RAW@ TO raw
+   HOST-PAD-SLOTS 0 DO
+    I HOST-PAD-ORDER TO slot
+    assigned 1 slot LSHIFT AND IF
+     J HOST-PAD-SLOTS * slot + TO idx
+     HOST-PAD-WAIT idx CELLS + TO timer
+     raw 1 slot LSHIFT AND timer @ HOST-PAD-DEADLINE DUP timer ! TO due
+     \ Fresh presses outrank repeats. Oldest deadline wins, with vertical
+     \ directions before horizontal ones on the same frame.
+     due -1 = due 0> OR due oldest < AND IF
+      due TO oldest idx TO chosen raw 1 slot LSHIFT AND TO down
+     THEN
+    THEN
+   LOOP
+  THEN
+ LOOP
+ chosen 0< KEY-PENDING @ OR IF EXIT THEN
+ HOST-PAD-CODES chosen CELLS + @ DUP KEY-SEND
+ $101 >= HOST-REPEAT-ENABLED @ 0= OR IF -2 ELSE
+  oldest -1 = HOST-REPEAT-DELAY HOST-PAD-FRAME @ +
+ THEN
+ down 0= IF DROP 0 THEN HOST-PAD-WAIT chosen CELLS + ! ;
 : HOST-KEYS-RESET ( -- )
- HOST-JOYSTICK-RESET
+ HOST-JOYSTICK-RESET 0 HOST-PAD-FRAME !
  HOST-PRESSED 256 ERASE HOST-WAIT 256 CELLS ERASE
  FALSE HOST-F11-DOWN ! FALSE HOST-F12-DOWN !
  -1 HOST-DISK-REQUEST ! FALSE HOST-DISK-DOWN !
@@ -148,4 +190,5 @@ INCLUDE src/host-modes.fs
  HOST-F12-DOWN !
  \ A held-key snapshot has no ordering within a poll: use ascending scancodes for ties.
  256 0 DO HOST-NORMAL I CELLS + @ IF I HOST-DETECT-KEY THEN LOOP
- HOST-LAST-KEY @ DUP 0< IF DROP ELSE HOST-KEY-TICK THEN ;
+ HOST-LAST-KEY @ DUP 0< IF DROP ELSE HOST-KEY-TICK THEN
+ HOST-PAD-KEYS-TICK ;
