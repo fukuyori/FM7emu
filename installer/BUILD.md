@@ -60,6 +60,19 @@ included. Tcl/Tk itself is an external runtime prerequisite. Shortcuts set the
 working directory to the installation folder. Updates replace bundled files.
 Uninstall removes those files. Keep user media and ROMs outside the application folder.
 
+## Distribution checks
+
+`./scripts/test-7032-package.ps1` builds an unsigned 0.0.0 test package under
+`build/`, extracts it with innoextract and compares all 31 files including the
+manifest. It checks rejection of missing, altered and unlisted files using a
+separate copy. Supply `-AltRomRoot` as for the release script if necessary.
+
+Run `./scripts/test-bundled-boot.ps1 -PayloadDirectory <release-directory>`
+to check the FM-7 default, BASIC execution, a 16×16 kanji glyph and invalid
+ROM directories from a separate working directory. Add
+`-OriginalRomDirectory <personal-FM7-directory>` to check switching to
+F-BASIC 3.0. These checks do not install or sign the application.
+
 ## Signing
 
 Set `CODESIGN_CERT` to the Windows certificate-store subject, a SHA1 thumbprint,
