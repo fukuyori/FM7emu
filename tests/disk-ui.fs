@@ -15,6 +15,7 @@ CREATE UI-FIXTURE 1920 ALLOT
   image 704 + 256 $41 I + FILL
  LOOP
  S" SYSTEM" UI-FIXTURE SWAP MOVE S" USER" UI-FIXTURE 960 + SWAP MOVE
+ $10 UI-FIXTURE 960 + 27 + C!
  S" build/ui ' [x] 日本語.d77" W/O BIN CREATE-FILE THROW >R
  UI-FIXTURE 1920 R@ WRITE-FILE THROW R> CLOSE-FILE THROW ;
 : UI-REQUEST-INSERT ( -- )
@@ -52,7 +53,12 @@ UI-TRY-INIT [IF]
  S" image 0 1" DISK-TK-ACCEPT
  T{ 0 CELLS PLAYER-IMAGES + @ 0 DISK-WRITABLE? -> 1 FALSE }T
  T{ S" .fm7disk.body.canvas.content.drives.d0.images.choice current" TCL-EVAL S" 1" COMPARE -> 0 }T
+ T{ S" .fm7disk.body.canvas.content.drives.d0.status cget -text" TCL-EVAL
+  S" 挿入済み · 2DD · 読み取り専用" COMPARE -> 0 }T
+ T{ S" .fm7disk.body.canvas.content.drives.d0.actions.write instate disabled" TCL-EVAL S" 1" COMPARE -> 0 }T
+ T{ S" .fm7disk.body.canvas.content.drives.d0.actions.eject instate !disabled" TCL-EVAL S" 1" COMPARE -> 0 }T
  S" image 0 0" DISK-TK-ACCEPT
+ T{ S" .fm7disk.body.canvas.content.drives.d0.actions.write instate !disabled" TCL-EVAL S" 1" COMPARE -> 0 }T
  T{ 0 0 0 DISK-CONTEXT D88-SECTOR-AT 16 + C@ -> $5A }T
  S" write 0 1" DISK-TK-ACCEPT
  S" build/ui ' [x] 日本語.d77" 1 DISK-TK-INSERT

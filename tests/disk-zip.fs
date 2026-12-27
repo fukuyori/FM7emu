@@ -17,6 +17,11 @@ CREATE ZF 1920 ALLOT
  p n handle WRITE-FILE handle CLOSE-FILE SWAP THROW THROW ;
 : Z-FILES { | handle -- }
  Z-FIXTURE
+ S" build/zip-2dd.zip" ZIP-CREATE THROW TO handle
+ $10 ZF 27 + C!
+ ZF 960 S" readonly.d77" handle ZIP-ADD THROW
+ handle ZIP-CLOSE THROW
+ 0 ZF 27 + C!
  S" build/zip-single.ZIP" ZIP-CREATE THROW TO handle
  S" ignore" S" note.txt" handle ZIP-ADD THROW
  ZF 1920 S" directory/日本語 [x].D88" handle ZIP-ADD THROW
@@ -77,6 +82,7 @@ VARIABLE Z-ORIGINAL VARIABLE Z-GENERATION
 : Z-SAVE-MISSING ( -- ) 0 S" build/zip-nonexistent-parent/file.d77" DISK-SAVE-AS ;
 : Z-CLEAN ( -- )
  0 DISK-DISCARD 1 DISK-DISCARD
+ S" build/zip-2dd.zip" DELETE-FILE DROP
  S" build/zip-single.ZIP" DELETE-FILE DROP
  S" build/zip-multiple.zip" DELETE-FILE DROP
  S" build/zip-empty.zip" DELETE-FILE DROP
@@ -86,6 +92,12 @@ VARIABLE Z-ORIGINAL VARIABLE Z-GENERATION
  S" build/zip-existing.d77" DELETE-FILE DROP
  S" build/zip-saved.d88" DELETE-FILE DROP ;
 Z-CLEAN Z-FILES Z-OVERSIZE Z-CORRUPT-CRC
+S" build/zip-2dd.zip" 0 0 DISK-OPEN
+T{ 0 DISK-2DD? Z-DATA C@ -> TRUE 65 }T
+T{ ' Z-SAVE-AS CATCH -> DISK-PROTECTED-ERROR }T
+T{ 0 DISK-ZIP? 0 DISK-WRITABLE? 0 DISK-DIRTY? -> TRUE FALSE FALSE }T
+T{ S" build/zip-saved.d88" FILE-STATUS NIP 0<> -> TRUE }T
+0 DISK-DISCARD
 T{ S" example.ZIP" DISK-ZIP-PATH? S" example.d77" DISK-ZIP-PATH? -> TRUE FALSE }T
 T{ S" build/zip-multiple.zip" DISK-ARCHIVE-OPEN -> 2 }T
 T{ 0 DISK-ARCHIVE-NAME S" first.d77" COMPARE -> 0 }T

@@ -5,16 +5,18 @@ ALSO FM7 DEFINITIONS
 CREATE XF 1232 ALLOT
 : XF16! ( u addr -- ) >R DUP $FF AND R@ C! 8 RSHIFT R> 1+ C! ;
 : XF32! ( u addr -- ) >R DUP $FFFF AND R@ XF16! 16 RSHIFT R> 2 + XF16! ;
-: FIXTURE! ( -- )
- XF 1232 ERASE 1232 XF 28 + XF32! 688 XF 32 + XF32!
+: FIXTURE! { media cylinder side -- }
+ XF 1232 ERASE 1232 XF 28 + XF32! media XF 27 + C!
+ 688 XF 32 + cylinder 2* side + 4 * + XF32!
  2 0 DO
   XF 688 + I 272 * + { sector }
+  cylinder sector C! side sector 1+ C!
   I 1+ sector 2 + C! 1 sector 3 + C! 2 sector 4 + XF16!
   256 sector 14 + XF16! sector 16 + 256 I $41 + FILL
  LOOP
  S" build/fdc-read-fixture.d77" W/O BIN CREATE-FILE THROW >R
  XF 1232 R@ WRITE-FILE THROW R> CLOSE-FILE THROW ;
-FIXTURE!
+0 0 0 FIXTURE!
 S" build/fdc-read-fixture.d77" 0 0 DISK-OPEN
 : FRESH-READ ( -- ) FDC-RESET FDC-MEDIA-RESET $80 $FD1D FDC-WRITE $80 $FD18 FDC-WRITE ;
 FRESH-READ
@@ -143,5 +145,20 @@ T{ 0 DISK-DIRTY? FDC-BUSY @ -> FALSE FALSE }T
 S" build/fdc-read-fixture.d77" 0 0 DISK-OPEN
 FRESH-READ FDC-NEXT @ FDC-TO 0 DISK-DISCARD FDC-NEXT @ FDC-TO
 T{ FDC-BUSY @ FDC-ERROR @ -> FALSE $10 }T
+\ 2DD: seek with verification and read the last normal track through the FDC.
+$10 79 1 FIXTURE!
+S" build/fdc-read-fixture.d77" 0 0 DISK-OPEN
+FDC-RESET FDC-MEDIA-RESET $80 $FD1D FDC-WRITE 1 $FD1C FDC-WRITE
+79 $FD1B FDC-WRITE $14 $FD18 FDC-WRITE 79 12000 * FDC-TO
+T{ FDC-HEAD FDC-TRACK @ FDC-ERROR @ $FD18 FDC-READ $40 AND -> 79 79 0 $40 }T
+$8A $FD18 FDC-WRITE FDC-NEXT @ FDC-TO
+T{ FDC-DRQ @ $FD1B FDC-READ -> TRUE $41 }T
+READ-REST
+T{ FDC-BUSY @ FDC-INTRQ @ FDC-ERROR @ -> FALSE TRUE 0 }T
+$A0 $FD18 FDC-WRITE
+T{ FDC-ERROR @ FDC-DRQ @ 0 DISK-DIRTY? -> $40 FALSE FALSE }T
+$F0 $FD18 FDC-WRITE
+T{ FDC-ERROR @ FDC-DRQ @ 0 DISK-DIRTY? -> $40 FALSE FALSE }T
+0 DISK-DISCARD
 S" build/fdc-read-fixture.d77" DELETE-FILE THROW
 CHECK-DONE

@@ -77,7 +77,7 @@ DEFER PLAYER-COMMAND ( -- ) :NONAME ." sigma play.fs" ; IS PLAYER-COMMAND
  ."   --tape-member N Select T77 file N in ZIP (0-based; single file is automatic)" CR
  ."   --tape-realtime Disable fast tape loading (default: fast loading enabled)" CR
  ."   --tape-fast     Enable fast tape loading" CR
- ."   --disk0/1 FILE  Mount a 2D D77/D88 or ZIP in drive 0/1 (read-only)" CR
+ ."   --disk0/1 FILE  Mount D77/D88 or ZIP in drive 0/1 (2D or read-only 2DD)" CR
  ."   --member0/1 N   Select D77/D88 file N in ZIP (0-based; single file is automatic)" CR
  ."   --image0/1 N    Select image N in a concatenated file (default: 0)" CR
  ."   --headless      Run without a window; requires --frames N" CR

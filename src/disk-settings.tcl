@@ -18,7 +18,7 @@ namespace eval ::fm7ui {
     variable closing 0
     foreach d {0 1} {
         set dirty($d) 0
-        set state($d) [dict create inserted 0 writable 0 name {} path {} labels {} index 0 busy 0 archive 0 member {}]
+        set state($d) [dict create inserted 0 writable 0 media2dd 0 name {} path {} labels {} index 0 busy 0 archive 0 member {}]
         set checked($d) 0
         set image($d) {}
         set errors($d) {}
@@ -62,6 +62,7 @@ proc ::fm7ui::render {drive} {
     set checked($drive) [dict get $s writable]
     if {$inserted} {
         set mode [expr {$checked($drive) ? "書き込み可" : "読み取り専用"}]
+        if {[dict get $s media2dd]} {set mode "2DD · 読み取り専用"}
         $c.status configure -text "挿入済み · $mode"
         set newPath [dict get $s path]
         $c.actions.choose configure -text "別のディスクに交換…"
@@ -78,9 +79,9 @@ proc ::fm7ui::render {drive} {
         grid $c.member
     } else {grid remove $c.member}
     $c.actions.choose state [expr {$busy || $recovery ? "disabled" : "!disabled"}]
-    foreach widget [list $c.actions.eject $c.actions.write] {
-        $widget state [expr {$busy || !$inserted || $recovery ? "disabled" : "!disabled"}]
-    }
+    set locked [expr {$busy || !$inserted || $recovery}]
+    $c.actions.eject state [expr {$locked ? "disabled" : "!disabled"}]
+    $c.actions.write state [expr {$locked || [dict get $s media2dd] ? "disabled" : "!disabled"}]
     set labels [dict get $s labels]
     if {$inserted && [llength $labels] > 1} {
         $c.images.choice configure -values $labels
@@ -212,14 +213,14 @@ proc ::fm7ui::body_focus {target} {
     }
 }
 
-proc ::fm7ui::set_drive {drive inserted writable basename fullpath imageLabels index} {
+proc ::fm7ui::set_drive {drive inserted writable basename fullpath imageLabels index {media2dd 0}} {
     valid_drive $drive
     variable state
     variable errors
     if {$inserted && [llength $imageLabels] > 0 &&
         ($index < 0 || $index >= [llength $imageLabels])} {error "invalid image index"}
     set state($drive) [dict create inserted [expr {!!$inserted}] \
-        writable [expr {$inserted && $writable ? 1 : 0}] name $basename \
+        writable [expr {$inserted && !$media2dd && $writable}] media2dd $media2dd name $basename \
         path $fullpath labels $imageLabels index $index busy 0 archive 0 member {}]
     set errors($drive) {}
     render $drive
@@ -280,6 +281,7 @@ proc ::fm7ui::request_write {drive} {
     variable window
     variable savingDialogCommand
     set wanted $checked($drive)
+    if {[dict get $state($drive) media2dd]} {render $drive; return}
     if {$wanted && [dict get $state($drive) archive]} {
         if {$recovery || [dict get $state($drive) busy]} {render $drive; return}
         set initial [file tail [dict get $state($drive) member]]
