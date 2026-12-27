@@ -1,5 +1,5 @@
 # 7032 Alternative ROMs v1.0.13, docs/SETUP.md sections 2.5 and 4.
-# Keys are relative to the upstream checkout, values to the release directory.
+# Source is relative to the upstream checkout. Path is relative to the release.
 function Get-7032Layout {
     $hashes = Get-Content -LiteralPath "$PSScriptRoot/7032-hashes.json" -Raw | ConvertFrom-Json -AsHashtable
     $common = '7tbasic3','boot_bas','boot_dos','subsys_c','kanji'
@@ -19,5 +19,12 @@ function Get-7032Layout {
     }
     foreach ($file in 'LICENSE','LICENSE-MIT.md','LICENSE-FONT.md') {
         [pscustomobject]@{ Source=$file; Path="licenses/7032AltROMs/$file"; SHA256=$hashes[$file] }
+    }
+}
+
+function Assert-7032File([string]$File, [string]$Digest) {
+    if (-not (Test-Path -LiteralPath $File -PathType Leaf)) { throw "Missing 7032 file: $File" }
+    if ((Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash -ne $Digest) {
+        throw "7032 SHA256 mismatch: $File"
     }
 }

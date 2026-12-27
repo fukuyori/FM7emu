@@ -7,17 +7,32 @@ Required explicit numeric product version (X.Y.Z or X.Y.Z.W). No repository vers
 Signs FM7emu.exe with CODESIGN_CERT. Otherwise builds an unsigned test artifact.
 .PARAMETER OutputDirectory
 New output directory only. Existing artifacts are never replaced or deleted.
+.PARAMETER AltRomRoot
+7032AltROMs checkout containing roms/ and license texts. Defaults to ../../asm/7032AltROMs from the repository root.
 .EXAMPLE
 ./scripts/release-build.ps1 -Version X.Y.Z -Sign
 #>
 #Requires -Version 7.0
 [CmdletBinding()]
 param([Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')][string]$Version,
-      [switch]$Sign, [string]$OutputDirectory, [string]$TimestampServer)
+      [switch]$Sign, [string]$OutputDirectory, [string]$TimestampServer, [string]$AltRomRoot)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (-not $IsWindows) { throw 'This script builds the Windows x64 product only.' }
 $root = Split-Path -Parent $PSScriptRoot
+. "$PSScriptRoot/7032-layout.ps1"
+if (-not $AltRomRoot) { $AltRomRoot = Join-Path $root '../../asm/7032AltROMs' }
+if (-not (Test-Path -LiteralPath $AltRomRoot -PathType Container)) {
+    throw 'Provide the 7032AltROMs checkout with -AltRomRoot.'
+}
+$AltRomRoot = (Resolve-Path -LiteralPath $AltRomRoot).Path
+$bundle = @(Get-7032Layout)
+foreach ($item in $bundle) {
+    Assert-7032File (Join-Path $AltRomRoot $item.Source) $item.SHA256
+    if ($item.Path.StartsWith('licenses/')) {
+        Assert-7032File (Join-Path $root $item.Path) $item.SHA256
+    }
+}
 if (-not (Test-Path -LiteralPath (Join-Path $root 'LICENSE') -PathType Leaf)) {
     throw 'FM7emu LICENSE must exist before building the distribution.'
 }
@@ -83,6 +98,12 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $target
     Copy-Item -LiteralPath (Join-Path $root 'installer/INSTALL-NOTES.txt') -Destination $target
+    foreach ($item in $bundle) {
+        $destination = Join-Path $target $item.Path
+        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $AltRomRoot $item.Source) -Destination $destination
+        Assert-7032File $destination $item.SHA256
+    }
     if ($Sign) { & (Join-Path $PSScriptRoot 'sign-artifact.ps1') -FilePath $productExecutable -TimestampServer $TimestampServer }
     # Validate the final bytes, including any Authenticode certificate appended
     # during signing: the saved-image locator must still reach APP-ENTRY.
