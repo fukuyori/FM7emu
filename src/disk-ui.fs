@@ -141,6 +141,9 @@ INCLUDE src/tape-ui.fs
  S" /disk.d77" RECOVERY-APPEND
  PLAYER-RECOVERY-DIR PLAYER-PATH@ drive CELLS PLAYER-IMAGES + @ drive DISK-OPEN
  drive DISK-TK-SYNC-PATH ;
+\ Source builds use repository-relative paths. SAVESYS resolves these beside the executable.
+DEFER DISK-TK-RESOURCE ( address length -- address length )
+' NOOP IS DISK-TK-RESOURCE
 INCLUDE src/gamepad-ui.fs
 : DISK-TK-HANDLE { address length | drive value -- }
  address length PAD-UI-HANDLE IF EXIT THEN
@@ -219,7 +222,7 @@ VARIABLE DISK-TK-SCRIPT VARIABLE DISK-TK-SCRIPT-LENGTH
  low ALLOCATE THROW DISK-TK-SCRIPT ! low DISK-TK-SCRIPT-LENGTH !
  DISK-TK-SCRIPT @ low fid READ-FILE THROW low <> IF DISK-TK-INPUT-ERROR THROW THEN ;
 : DISK-TK-LOAD-UI { | fid failure -- }
- S" src/disk-settings.tcl" R/O BIN OPEN-FILE THROW TO fid
+ S" src/disk-settings.tcl" DISK-TK-RESOURCE R/O BIN OPEN-FILE THROW TO fid
  fid ['] DISK-TK-READ CATCH TO failure failure IF DROP THEN
  fid CLOSE-FILE failure IF DROP ELSE TO failure THEN
  failure 0= IF DISK-TK-SCRIPT @ DISK-TK-SCRIPT-LENGTH @ ['] TCL CATCH TO failure failure IF 2DROP THEN THEN

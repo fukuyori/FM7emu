@@ -65,7 +65,7 @@ try {
     ::fm7pad::set_port 0 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 4 9 1 {}
     ::fm7pad::check {$::fm7pad::pending(0) ne "" && [.fm7pad.actions.save instate disabled]}
     ::fm7pad::set_port 0 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -1 -1 1 {}
-    ::fm7pad::check {$::fm7pad::pending(0) eq "" && [.fm7pad.p0.learn0 instate !disabled] && [.fm7pad.actions.save instate disabled]}
+    ::fm7pad::check {$::fm7pad::pending(0) eq "" && [.fm7pad.p0.learn0 instate !disabled] && [.fm7pad.actions.save instate !disabled] && [.fm7pad.keysButton instate !disabled]}
     ::fm7pad::disconnect 0
     ::fm7pad::check {$::fm7pad::pending(0) eq "-" && [.fm7pad.actions.save instate disabled]}
     ::fm7pad::set_port 0 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa -1 -1 1 {}

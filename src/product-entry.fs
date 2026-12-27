@@ -2,6 +2,8 @@
 INCLUDE src/player.fs
 ALSO EXTENSION ALSO FM7
 : FM7-PRODUCT-COMMAND ( -- ) ." FM7emu" ;
+\ Private scratch space: resolving a Tcl resource must never change --roms.
+CREATE FM7-PRODUCT-PATH 2048 ALLOT
 \ cmd.exe can leave just a name in ARG 0. Select the first matching executable,
 \ never a later directory merely because it happens to contain ROMs.
 : FM7-EXE-IN { exe len dir n | buf -- prefix-length|-1 }
@@ -9,7 +11,7 @@ ALSO EXTENSION ALSO FM7
   dir 1+ TO dir n 2 - TO n
  THEN THEN
  n 0= n len + 5 + 2048 > OR IF -1 EXIT THEN
- PLAYER-ROMS CELL+ TO buf
+ FM7-PRODUCT-PATH TO buf
  dir buf n MOVE
  buf n + 1- C@ DUP 47 <> SWAP 92 <> AND IF
   47 buf n + C! n 1+ TO n
@@ -24,7 +26,7 @@ ALSO EXTENSION ALSO FM7
  \ DIRNAME only handles forward slashes in Sigma 0.15.10.
  exe len 47 SCAN-BACK NIP exe len 92 SCAN-BACK NIP MAX ?DUP IF
   DUP 2000 > IF ROM-PATH-ERROR THROW THEN
-  exe PLAYER-ROMS CELL+ 2 PICK MOVE EXIT
+  exe FM7-PRODUCT-PATH 2 PICK MOVE EXIT
  THEN
  exe len S" ." FM7-EXE-IN DUP 0>= IF EXIT THEN DROP
  ['] FM7-GET-PATH CATCH ?DUP IF
@@ -39,15 +41,17 @@ ALSO EXTENSION ALSO FM7
  REPEAT
  ." Cannot locate FM7emu.exe. Run it by full path or specify --roms DIR." CR
  ROM-PATH-ERROR THROW ;
-: FM7-PRODUCT-ROM-DIR ( -- addr len )
- 0 ARG FM7-EXE-PREFIX { prefix }
- PLAYER-ROM-DEFAULT { suffix size }
+: FM7-EXE-JOIN { suffix size exe len -- addr n }
+ exe len FM7-EXE-PREFIX { prefix }
  prefix size + 2000 > IF ROM-PATH-ERROR THROW THEN
- suffix PLAYER-ROMS CELL+ prefix + size MOVE
- PLAYER-ROMS CELL+ prefix size + ;
+ suffix FM7-PRODUCT-PATH prefix + size MOVE
+ FM7-PRODUCT-PATH prefix size + ;
+: FM7-PRODUCT-RESOURCE ( suffix size -- addr len ) 0 ARG FM7-EXE-JOIN ;
+: FM7-PRODUCT-ROM-DIR ( -- addr len ) PLAYER-ROM-DEFAULT FM7-PRODUCT-RESOURCE ;
 : FM7-PRODUCT-ENTRY ( -- )
  TRUE PLAYER-STANDALONE !
  ['] FM7-PRODUCT-ROM-DIR IS PLAYER-DEFAULT-ROM-DIR
+ ['] FM7-PRODUCT-RESOURCE IS DISK-TK-RESOURCE
  ['] FM7-PRODUCT-COMMAND IS PLAYER-COMMAND FM7-START BYE ;
 PREVIOUS PREVIOUS
 ' FM7-PRODUCT-ENTRY APP-ENTRY!

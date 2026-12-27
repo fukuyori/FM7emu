@@ -36,6 +36,8 @@ proc ::fm7pad::validate {data} {
         if {$p ni {0 1} || [lsort [dict keys $s]] ne {b1 b2 guid}} {error {端子の設定が正しくありません。}}
         if {![regexp {^[0-9a-fA-F]{32}$} [dict get $s guid]]} {error {機器の識別情報が正しくありません。}}
         dict set ports $p guid [string tolower [dict get $s guid]]
+        # A keyboard-only pad needs a device but no joystick buttons.
+        if {[dict get $s b1] eq "-1" && [dict get $s b2] eq "-1"} {continue}
         foreach k {b1 b2} {
             set b [dict get $s $k]
             if {![string is integer -strict $b] || $b < 0 || $b > 31} {error {ボタンの登録が完了していません。}}
@@ -193,6 +195,25 @@ proc ::fm7pad::dismiss {} {
     variable active
     if {$active} {cancel}
 }
+proc ::fm7pad::save_with_keys {data} {
+    variable config_path
+    set backup "$config_path.[pid].[clock clicks].bak"
+    set existing [file isfile $config_path]
+    if {$existing} {file copy -- $config_path $backup}
+    if {[catch {write_config $data} problem]} {
+        if {$existing} {file delete -- $backup}
+        error $problem
+    }
+    if {[catch {::fm7editor::commit} problem]} {
+        if {$existing} {
+            file rename -force -- $backup $config_path
+        } else {
+            file delete -- $config_path
+        }
+        error $problem
+    }
+    if {$existing} {catch {file delete -- $backup}}
+}
 proc ::fm7pad::save {} {
     variable draft
     variable saved
@@ -201,7 +222,12 @@ proc ::fm7pad::save {} {
     variable message
     variable pending
     if {$pending(0) ne "" || $pending(1) ne ""} {set message {機器の選択を確認中です。少し待ってください。}; return}
-    if {[catch {write_config $draft} problem]} {set message "保存できませんでした。$problem"; return}
+    if {[winfo exists $window.keys]} {
+        if {[catch {save_with_keys $draft} problem]} {
+            set ::fm7editor::message "保存できませんでした。$problem"
+            return
+        }
+    } elseif {[catch {write_config $draft} problem]} {set message "保存できませんでした。$problem"; return}
     set saved $draft
     emit padcancel
     emit padapply
@@ -250,6 +276,7 @@ proc ::fm7pad::render {} {
     $window.actions.stop state [expr {$learning >= 0 ? "!disabled" : "disabled"}]
     set valid [expr {$learning < 0 && $pending(0) eq "" && $pending(1) eq "" && ![catch {validate $draft}]}]
     $window.actions.save state [expr {$valid ? "!disabled" : "disabled"}]
+    $window.keysButton state [expr {$valid ? "!disabled" : "disabled"}]
 }
 proc ::fm7pad::open {} {
     variable window
@@ -266,7 +293,8 @@ proc ::fm7pad::open {} {
     set active 1
     set learning -1
     foreach p {0 1} {set pending($p) {}; set chosen($p) {}; set connection($p) {接続状態を確認中…}}
-    set message {機器を選び、使いたいボタンを押して登録してください。}
+    set message {キー入力だけに使う場合は、機器を選んで「キー割り当て…」を開いてください。}
+    if {$::fm7profiles::warning ne ""} {set message $::fm7profiles::warning}
     toplevel $window
     wm title $window {FM-7 ゲームパッド設定}
     wm protocol $window WM_DELETE_WINDOW ::fm7pad::cancel
@@ -290,7 +318,9 @@ proc ::fm7pad::open {} {
         grid $c.connection -row 4 -column 0 -columnspan 2 -sticky w -pady 4
         grid $c -sticky ew -padx 14 -pady 8
     }
-    ttk::label $window.note -text {方向は十字キー。標準対応機器は左スティックも使えます。} -wraplength 420
+    ttk::button $window.keysButton -text {キー割り当て…} -command ::fm7editor::show
+    grid $window.keysButton -sticky ew -padx 14 -pady 4
+    ttk::label $window.note -text {ジョイスティックを使う場合はボタンを2つ登録します。} -wraplength 420
     ttk::label $window.status -textvariable ::fm7pad::message -wraplength 420
     grid $window.note -sticky w -padx 14 -pady 4
     grid $window.status -sticky w -padx 14 -pady 4
@@ -407,4 +437,216 @@ proc ::fm7profiles::resolve {ids} {
         return [list $id $name [dict get $data mappings $name]]
     }
     return [list common 共通 [lrepeat 80 0]]
+}
+
+# Keyboard profiles are a separate draft from the two joystick bindings.
+namespace eval ::fm7editor {
+    variable w .fm7pad.keys
+    variable id
+    variable targets
+    variable name
+    variable mapping
+    variable port
+    variable slot
+    variable previous
+    variable message {}
+    variable keys [dict create 0 未割り当て 32 SPACE 13 RETURN 27 ESC 8 BACKSPACE \
+        9 TAB 11 HOME 12 CLS 127 DEL 28 右 29 左 30 上 31 下]
+    # Key labels describe physical keys. The unshifted alphabet sends lowercase.
+    for {set i 48} {$i <= 57} {incr i} {dict set keys $i [format %c $i]}
+    for {set i 65} {$i <= 90} {incr i} {dict set keys [expr {$i+32}] [format %c $i]}
+    for {set i 65} {$i <= 90} {incr i} {dict set keys $i [format Shift+%c $i]}
+    for {set i 1} {$i <= 10} {incr i} {dict set keys [expr {256+$i}] "PF$i"}
+    for {set i 1} {$i < 127} {incr i} {
+        if {[dict exists $keys $i]} {continue}
+        if {$i < 32} {
+            dict set keys $i [format {制御コード %02X} $i]
+        } else {
+            dict set keys $i [format %c $i]
+        }
+    }
+    variable labels {}
+    for {set i 1} {$i <= 32} {incr i} {lappend labels "ボタン $i"}
+    # Same bit order as HOST-PAD-SNAPSHOT.
+    foreach d {上 右 下 左} {lappend labels "十字キー $d"}
+    foreach d {左 右 上 下} {lappend labels "スティック $d"}
+}
+proc ::fm7editor::select_slot {index} {
+    variable w
+    variable slot
+    variable port
+    variable mapping
+    variable keys
+    if {$index eq ""} {return}
+    set slot $index
+    if {[$w.slots selection] ne $slot} {$w.slots selection set $slot}
+    $w.slots focus $slot
+    $w.slots see $slot
+    $w.key set [dict get $keys [lindex $mapping [expr {40*$port+$slot}]]]
+}
+proc ::fm7editor::change_port {} {
+    variable w
+    variable port
+    variable slot
+    variable mapping
+    variable keys
+    set port [$w.port current]
+    for {set i 0} {$i < 40} {incr i} {
+        $w.slots set $i key [dict get $keys [lindex $mapping [expr {40*$port+$i}]]]
+    }
+    select_slot $slot
+}
+proc ::fm7editor::change_name {} {
+    variable id
+    variable name
+    variable mapping
+    variable message
+    set mapping [::fm7profiles::load $id $name]
+    if {$mapping eq ""} {set mapping [lrepeat 80 0]}
+    set message $::fm7profiles::warning
+    change_port
+}
+proc ::fm7editor::change_target {} {
+    variable w
+    variable targets
+    variable id
+    variable name
+    set id [lindex $targets [$w.target current]]
+    set ::fm7profiles::warning {}
+    set names [::fm7profiles::names $id]
+    $w.name configure -values $names
+    if {$id eq "common"} {
+        set name 共通
+        $w.name configure -state disabled
+    } else {
+        $w.name configure -state normal
+        if {[llength $names]} {
+            lassign [::fm7profiles::resolve [list $id]] _ name
+        } else {
+            set name 標準
+        }
+    }
+    change_name
+}
+proc ::fm7editor::sample {mask0 mask1} {
+    variable w
+    variable port
+    variable previous
+    if {![llength [info commands winfo]] || ![winfo exists $w]} {return}
+    set masks [list $mask0 $mask1]
+    set fresh [expr {[lindex $masks $port] & ~[lindex $previous $port]}]
+    set previous $masks
+    if {!$fresh} {return}
+    for {set i 0} {$i < 40} {incr i} {
+        if {$fresh & (1 << $i)} {select_slot $i; break}
+    }
+}
+proc ::fm7editor::assign {code} {
+    variable w
+    variable mapping
+    variable port
+    variable slot
+    variable keys
+    set label [dict get $keys $code]
+    lset mapping [expr {40*$port+$slot}] $code
+    $w.slots set $slot key $label
+    $w.key set $label
+}
+proc ::fm7editor::preset {} {
+    variable mapping
+    variable port
+    variable message
+    foreach index {0 1 2 3 32 33 34 35 36 37 38 39} code {32 122 120 13 56 54 50 52 52 54 56 50} {
+        lset mapping [expr {40*$port+$index}] $code
+    }
+    change_port
+    set message {上下左右に8・2・4・6、ボタン1～4にSPACE・Z・X・RETURNを割り当てました。}
+}
+proc ::fm7editor::commit {} {
+    variable id
+    variable name
+    variable mapping
+    ::fm7profiles::save $id $name $mapping
+    set ::fm7profiles::current [list $id $name $mapping]
+}
+proc ::fm7editor::cancel {} {
+    variable w
+    destroy $w
+}
+proc ::fm7editor::show {} {
+    variable w
+    variable targets
+    variable keys
+    variable labels
+    variable previous
+    variable slot
+    variable message
+    if {[winfo exists $w]} {raise $w; return}
+    set previous {0 0}
+    set slot 0
+    set targets {}
+    set choices {}
+    foreach medium $::fm7profiles::media label {テープ ドライブ1 ドライブ0} {
+        if {$medium eq ""} {continue}
+        lappend targets $medium
+        lappend choices "$label （$medium）"
+    }
+    lappend targets common
+    lappend choices 共通
+    # Prefer the registered medium in boot priority order. Without one, start
+    # on the first inserted medium so saving creates a game-specific profile.
+    lassign [::fm7profiles::resolve $::fm7profiles::media] selected
+    set warning $::fm7profiles::warning
+    set initial [expr {$selected eq "common" ? 0 : [lsearch -exact $targets $selected]}]
+    toplevel $w
+    wm title $w {FM-7 キー割り当て}
+    wm transient $w .fm7pad
+    wm protocol $w WM_DELETE_WINDOW ::fm7editor::cancel
+    bind $w <Escape> {::fm7editor::cancel; break}
+    ttk::label $w.targetLabel -text 設定対象
+    ttk::combobox $w.target -state readonly -values $choices -width 36
+    $w.target current $initial
+    bind $w.target <<ComboboxSelected>> ::fm7editor::change_target
+    ttk::label $w.nameLabel -text 設定名
+    ttk::combobox $w.name -textvariable ::fm7editor::name
+    bind $w.name <<ComboboxSelected>> ::fm7editor::change_name
+    ttk::label $w.help -text {設定名を選んで編集するか、新しい名前を入力して別の設定として保存します。}
+    ttk::label $w.portLabel -text 端子
+    ttk::combobox $w.port -state readonly -width 12 -values {端子1 端子2}
+    $w.port current 0
+    bind $w.port <<ComboboxSelected>> ::fm7editor::change_port
+    ttk::button $w.preset -text テンキー操作を割り当て -command ::fm7editor::preset
+    ttk::label $w.tip -text {ゲームパッドを操作するか、一覧で割り当てたい操作を選んでください。}
+    ttk::treeview $w.slots -show headings -columns {input key} -height 10 \
+        -selectmode browse -yscrollcommand [list $w.scroll set]
+    ttk::scrollbar $w.scroll -command [list $w.slots yview]
+    $w.slots heading input -text ゲームパッドの操作
+    $w.slots heading key -text FM-7のキー
+    foreach col {input key} {$w.slots column $col -anchor center}
+    for {set i 0} {$i < 40} {incr i} {
+        $w.slots insert {} end -id $i -values [list [lindex $labels $i] {}]
+    }
+    bind $w.slots <<TreeviewSelect>> {::fm7editor::select_slot [lindex [%W selection] 0]}
+    ttk::label $w.keyLabel -text FM-7キー
+    ttk::combobox $w.key -state readonly -values [dict values $keys]
+    bind $w.key <<ComboboxSelected>> {::fm7editor::assign [lindex [dict keys $::fm7editor::keys] [%W current]]}
+    ttk::button $w.clear -text 割り当て解除 -command {::fm7editor::assign 0}
+    ttk::label $w.status -textvariable ::fm7editor::message -wraplength 460
+    ttk::button $w.cancel -text キャンセル -command ::fm7editor::cancel
+    ttk::button $w.save -text 保存して適用 -command ::fm7pad::save
+    grid $w.targetLabel $w.target - - -sticky ew -padx 8 -pady 5
+    grid $w.nameLabel $w.name - - -sticky ew -padx 8 -pady 4
+    grid $w.help - - - -sticky w -padx 8 -pady 2
+    grid $w.portLabel $w.port $w.preset - -sticky ew -padx 8 -pady 5
+    grid $w.tip - - - -sticky w -padx 8 -pady 4
+    grid $w.slots - - $w.scroll -sticky nsew -padx 8
+    grid $w.keyLabel $w.key $w.clear - -padx 8 -sticky ew -pady 6
+    grid $w.status - - - -sticky ew -padx 8
+    grid x $w.cancel $w.save - -sticky e -padx 8 -pady 8
+    grid columnconfigure $w 1 -weight 1
+    grid rowconfigure $w 5 -weight 1
+    change_target
+    if {$warning ne ""} {set message $warning}
+    grab set $w
+    focus $w.slots
 }
