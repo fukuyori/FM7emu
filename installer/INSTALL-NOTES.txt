@@ -1,7 +1,10 @@
 FM7emu
 
-ROMs, disks, tapes and games are not included. Supply your own lawfully obtained
-files. Use FM7emu.exe --help for the current command-line options.
+Run FM7emu.exe to start 7T-BASIC with the included 7032 Alternative ROMs.
+The default FM-7 set is in bundled/7032/fm7 beside the executable. Keep that
+directory intact. The alternative BASIC and fonts can differ from the originals.
+The bundled FM77AV20EX files are for future use. This build emulates the FM-7.
+Original machine ROMs, disks, tapes and games are excluded.
 
 Forth audio is the default. Use --fm-engine native to select the native YMFM
 backend included in a compatible build, or --fm-engine forth to select Forth
@@ -13,9 +16,11 @@ The settings UI also needs a Tcl/Tk runtime discoverable by Sigma (SIGMA_WISH or
 PATH; Sigma may use an installed Git for Windows Tcl/Tk).
 
 The Start menu shortcut sets the working directory to the installation folder.
-When launching from a terminal, use that folder as the working directory and
-supply an explicit ROM directory and media paths. User data is not installed
-and is not removed by the uninstaller.
+Use that folder as the working directory for settings dialogs. If Sigma cannot
+read a long PATH when starting by name, run the executable by its full path.
+Use --roms DIR to select a separate compatible FM-7 ROM set. Missing required
+files in DIR cause an error. Keep personal files outside the installation
+directory to protect them during updates and removal. See FM7emu.exe --help.
 
 For example, replace these paths with your own files:
   .\FM7emu.exe --roms "D:\FM7\roms" --disk0 "D:\FM7\system.d77" --fm-engine native
@@ -23,6 +28,8 @@ For example, replace these paths with your own files:
 FM7emu is distributed under the MIT License in LICENSE beside the executable:
 Copyright (c) 2026 fukuyori.
 
+See licenses/7032AltROMs/ for LICENSE, LICENSE-MIT.md and LICENSE-FONT.md,
+including the attribution for the Shinonome glyphs in the kanji ROMs.
 Third-party license notices are in licenses/. The bundled runtime
 keeps its original Sigma, SDL and third-party notices. The application source
 and its notices are available at https://github.com/fukuyori/FM7emu .

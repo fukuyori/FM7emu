@@ -10,7 +10,15 @@ FORTH/Σで動かすFM-7エミュレーター。現行の製品接続はSigma 0.
 
 Sigmaの `WINDOW-TITLE` が使える環境では、メインウィンドウのタイトルに `FM7emu` と表示する。非対応の環境ではSigmaの既定のタイトルを使う。
 
-利用者が用意したROMを `roms/fm7/` に置き、リポジトリのルートで実行する。対応する名前とCRC32は [docs/ROMS.md](docs/ROMS.md) を参照。
+**Windows配布版**は `FM7emu.exe` を起動するだけで、同梱の7032 Alternative ROMs v1.0.13を使って7T-BASIC 3.1を起動できる。FM-7用の代替漢字ROMも含まれる。FM77AV20EX用のROMは収録のみで、現行版で起動できる機種はFM-7。
+
+F-BASICの中間コード形式で保存したテープを読む場合などは、手元の機種付属ROM一式を別フォルダーに置き、`--roms` で切り替える。指定したフォルダーだけを使う。以下のパスは実際の配置に合わせる。
+
+```powershell
+.\FM7emu.exe --roms "D:\FM7\my-roms"
+```
+
+**ソースからの起動**では、利用者が用意したROMを `roms/fm7/` に置き、リポジトリのルートで実行する。対応する名前とCRC32は [docs/ROMS.md](docs/ROMS.md) を参照。
 
 漢字ROMを使うソフトには、同じフォルダーへ `kanji.rom`（128KiB）を置く。サイズとCRC32が一致した場合に自動で読み込む。ファイルなしでも通常のBASICは起動できる。Game Pack 1の英字・日本語メニューはこのROMの字形を使う。
 
@@ -27,7 +35,7 @@ sigma play.fs --keymap mac
 
 `--keymap standard`は従来のキー割当で、省略時もこちらを使う。Windows・Linuxの操作は変わらない。
 
-Windowsの単体実行体とInno Setup用の作成スクリプトは[配布手順](installer/BUILD.md)を参照。製品版番号は`-Version`で明示し、署名する場合は`-Sign`と`CODESIGN_CERT`を使う。ROM・ディスク・ゲームは配布物に含めない。
+Windowsの単体実行体とInno Setup用の作成スクリプトは[配布手順](installer/BUILD.md)を参照。製品版番号は`-Version`で明示し、署名する場合は`-Sign`と`CODESIGN_CERT`を使う。機種付属ROM、ディスク、テープ、ゲームは配布物に含めない。
 
 窓は既定で640×400。640×200の画像の各行を2行にして表示し、ウィンドウの大きさを変えても表示比率8:5を保つ。横長・縦長のウィンドウでは余白を入れる。PNG保存は元の640×200のまま。文字キーはJIS配列上の位置で対応させる。WindowsのUS入力配列でも実キーを確認済み。USのShift＋2はFM-7の二重引用符、＝キーはFM-7の＾になる。ホスト側の文字ではなくキー位置で対応する。
 
@@ -146,4 +154,4 @@ ROMがない環境では、それを必要とする試験をスキップする�
 
 手元のROMと7032 Alternative ROMsで起動とBASICの実行、画像出力を確認した。窓の作成・120フレームの実行・終了も確認した。2026-12-16に利用者が実キーによるPRINT、GRAPH・カナ、BREAK、リセット、終了を確認し、全項目OKと報告した。キー配置・長押し・操作要求は入力状態を再現した自動試験でも確認している。
 
-FM7emu本体は[MIT License](LICENSE)（Copyright (c) 2026 fukuyori）。配布物にも本体の`LICENSE`を同梱する。ROMやゲームは同梱せず、Gitにも登録しない。CPU・音源・D88パーサーの移植元の表示とライセンスは `licenses/` と各ソース、調査の根拠と残っている制約は [docs/SOURCES.md](docs/SOURCES.md) を参照。
+FM7emu本体は[MIT License](LICENSE)（Copyright (c) 2026 fukuyori）。配布物にも本体の`LICENSE`を同梱する。代替ROMと漢字フォントの[ライセンス文書3点](docs/THIRD_PARTY_NOTICES.md)は `licenses/7032AltROMs/` に収録する。ROMやゲームはGitに登録しない。CPU・音源・D88パーサーの移植元の表示とライセンスは `licenses/` と各ソース、調査の根拠と残っている制約は [docs/SOURCES.md](docs/SOURCES.md) を参照。

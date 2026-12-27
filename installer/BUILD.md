@@ -5,7 +5,7 @@ These scripts do not build or install Sigma. Supply the product version explicit
 neither script supplies a default or changes repository version files.
 
 ```powershell
-./scripts/release-build.ps1 -Version <X.Y.Z> -Sign
+./scripts/release-build.ps1 -Version <X.Y.Z> -AltRomRoot <7032AltROMs-directory> -Sign
 ./scripts/build-installer.ps1 -Version <X.Y.Z> -Sign
 ```
 
@@ -29,7 +29,7 @@ both version strings and executes `FM7emu.exe --help`; it does not boot a ROM.
 unsigned base PE. It preserves all dictionary image bytes and writes the adjusted
 SAVESYS footer after resource editing. The original SAVESYS file and installed
 Sigma remain unchanged. Compiler sources/logs stay in `build/release-work/`, outside
-the distribution payload. The payload manifest records all twelve allowed files
+the distribution payload. The payload manifest records all 30 allowed files
 and their SHA256 values; the installer verifies the exact list, hashes and PE version.
 
 The repository-root `LICENSE` is the FM7emu MIT license, with
@@ -37,12 +37,28 @@ The repository-root `LICENSE` is the FM7emu MIT license, with
 `licenses/` retain the separate terms and copyright notices for the imported code
 and bundled Sigma/SDL runtime. Both sets of notices are required in the payload.
 
-ROMs, games, disk/tape files, private logs, tests, source snapshots and arbitrary
+## Bundled firmware
+
+Supply a 7032AltROMs v1.0.13 checkout. The default location is
+`../../asm/7032AltROMs` relative to the FM7emu repository. The release script
+checks the ten selected source ROMs and three notices against
+`scripts/7032-hashes.json` and copies the files listed in `scripts/7032-layout.ps1`.
+Keep the original license file bytes. Review changes against the upstream
+`SHA256SUMS`, `docs/LEGAL.md` and `docs/SETUP.md` before updating the inventory.
+Only the hashes, layout and notices are kept in Git.
+
+The FM-7 set in `bundled/7032/fm7` runs by default. Use `--roms DIR` to
+select personal ROMs in a separate folder. The FM77AV20EX set in
+`bundled/7032/fm77av20ex` includes initex as initiate.rom and the optional
+second kanji ROM. FM77AV20EX emulation is pending. The installer checks both
+sets and the notices against the pinned hashes independently of the manifest.
+
+Original machine ROMs, games, disk/tape files, private logs, tests, source snapshots and arbitrary
 repository files are excluded by the installer file allowlist. The two Tcl UI
 resources, SDL3.dll, application/runtime license notices and installation notes are
 included. Tcl/Tk itself is an external runtime prerequisite. Shortcuts set the
-working directory to the installation folder. No uninstallation rule deletes user
-media or ROM directories.
+working directory to the installation folder. Updates replace bundled files.
+Uninstall removes those files. Keep user media and ROMs outside the application folder.
 
 ## Signing
 

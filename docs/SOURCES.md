@@ -10,9 +10,15 @@
 
 Forth音源を既定とし、`--fm-engine native`ではSigmaが提供するYM2203 APIを使用する。FM7emuへSigma本体やC++版ymfmのソースを取り込む方式ではない。必要APIと既知互換差は[音源の選択](NATIVE_AUDIO_SELECTION.md)、3OSの最終結果は[製品検査](NATIVE_AUDIO_PRODUCT_RESULTS.md)を参照する。実機音色・物理スピーカー・A/V同期との一致を、このデジタル出力検査から断定しない。
 
-Windows配布scriptは、アプリとSDL3.dll、2つのTcl資源、導入説明、本体の`LICENSE`と次の通知を明示した12ファイルと生成manifestに限定して同梱する。本体の[MIT License](../LICENSE)（Copyright (c) 2026 fukuyori）は配布rootへ複製する。`licenses/cmarrin-6809-MIT.txt`、`PC8801emu-MIT.txt`、`ymfm-BSD-3-Clause.txt`は本リポジトリから、`licenses/Sigma/LICENSE`、`SDL3-LICENSE.txt`、`THIRD_PARTY_NOTICES.md`は使用するSigmaの導入先から複製する。Sigma側の通知は同梱runtimeの出所を示すもので、FM7emu独自部分のライセンス文書の代わりとは扱わない。
+## Windows配布物と7032代替ROM（2026-12-28）
 
-ROM・ゲーム・媒体、GPLのCPU検証資料とアセンブラー、NAudioによる私有収録診断は製品payloadに含めない。Tcl/Tk本体も同梱せず、導入はSigmaの案内に従う。配布条件と署名手順は[配布手順](../installer/BUILD.md)を参照する。
+`build-manifest.json` に記録する30ファイルのうち、12点はアプリ、SDL3.dll、2つのTcl資源、導入説明、本体の`LICENSE`と以下の通知。残り18点は7032の代替ROMとライセンス文書である。マニフェスト自体はこの30点に含まない。
+
+本体の[MIT License](../LICENSE)（Copyright (c) 2026 fukuyori）は配布先の直下へ複製する。`licenses/cmarrin-6809-MIT.txt`、`PC8801emu-MIT.txt`、`ymfm-BSD-3-Clause.txt`は本リポジトリから、`licenses/Sigma/LICENSE`、`SDL3-LICENSE.txt`、`THIRD_PARTY_NOTICES.md`は使用するSigmaの導入先から複製する。
+
+7032 Alternative ROMs v1.0.13の `docs/SETUP.md` §2.5・§4 と `docs/LEGAL.md` §1・§9・§10 を参照。配布時に[配置一覧](../scripts/7032-layout.ps1)と[SHA256](../scripts/7032-hashes.json)に従い、10種類の代替ROMをFM-7用に5点、FM77AV20EX用に10点配置する。AV20EX用は収録のみ。[ライセンス文書3点](THIRD_PARTY_NOTICES.md)は漢字ROMに使われる第三者の字形の説明も含めて保持する。
+
+機種付属ROM・ゲーム・媒体、GPLのCPU検証資料とアセンブラー、NAudioによる私有収録診断は配布物に含めない。Tcl/Tk本体も同梱せず、導入はSigmaの案内に従う。配布条件と署名手順は[配布手順](../installer/BUILD.md)を参照する。
 
 ## 一次資料
 
@@ -31,7 +37,7 @@ ROM・ゲーム・媒体、GPLのCPU検証資料とアセンブラー、NAudio�
 | [MAME] | MAME `src/mame/fujitsu/fm7.cpp`, `fm7_v.cpp`。動作の事実を確かめるためだけに読み、コードは取り込まない。 https://github.com/mamedev/mame |
 | [D88] | D88 形式の説明。 https://pc98.org/project/doc/d88.html |
 | [YS] | ysflight, FM-7 の YM2203 カードとディスク BIOS の記事。 https://ysflight.in.coocan.jp/FM/fm7_ym2203/e.html 、 https://ysflight.in.coocan.jp/FM/RS232CDiskBios_e.html |
-| [7032] | 7032 Alternative ROMs(MIT)の `docs/BUILD.md` とソースの I/O 定義。手元の `D:\home\source\asm\7032AltROMs` |
+| [7032] | 7032 Alternative ROMs の `docs/BUILD.md` とソースの I/O 定義。配布対象とライセンスは上記の「Windows配布物と7032代替ROM」を参照 |
 | [T77] | XM7関連ツールの `t772wav.cpp`。16バイトヘッダー、極性と15ビット長、9µs単位の事実だけを参照。https://github.com/yas-sim/xm7-related-tools/blob/main/t772wav/t772wav.cpp |
 | [YS-VRAM] | 77AVEMUのCPU側VRAMアドレス変換。通常640×200では色平面を保ってオフセット加算・16KiB内折返し。事実だけを参照。https://github.com/captainys/77AVEMU/blob/master/src/fm77av/crtc/fm77avcrtc.h |
 
