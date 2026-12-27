@@ -29,6 +29,10 @@ def variant_source(source, variant):
         source = replace_once(source, ": SYNTH-RENDER {", ": SYNTH-TO {")
         start = source.index("\\ Include the PSG step")
         return source[:start] + source[source.index(":NONAME ( -- ) CYCLES", start):]
+    if variant in ("C", "bad-active"):
+        steps = "steps" if variant == "C" else "steps 1+"
+        return replace_once(source, "ELSE steps SYNTH-TONES THEN",
+                            f"ELSE 3 0 DO {steps} I PSG-TONE-STEPS LOOP THEN")
     if variant == "bad-step":
         return replace_once(source, "IF 0 SYNTH-PENDING !", "IF 1+ 0 SYNTH-PENDING !")
     if variant == "bad-throw":
@@ -64,16 +68,20 @@ def check(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--direct-tones", action="store_true",
+                        help="compare product B with direct active-tone loop C")
     args = parser.parse_args()
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="psg-3949-", dir=build))
+    prefix = "psg-3965-" if args.direct_tones else "psg-3949-"
+    work = Path(tempfile.mkdtemp(prefix=prefix, dir=build))
     print(work, flush=True)
-    variants = ("A", "B") if args.prepare_only else ("A", "B", "bad-step", "bad-throw")
-    for variant in variants:
+    pair = ("B", "C") if args.direct_tones else ("A", "B")
+    faults = ("bad-active",) if args.direct_tones else ("bad-step", "bad-throw")
+    for variant in pair + (() if args.prepare_only else faults):
         folder = work / variant
         prepare(folder, variant)
-        if variant in ("A", "B"):
+        if variant in pair:
             for name in ("player", "product-entry"):
                 run(folder, "-e", f"INCLUDE src/{name}.fs SAVE {name}.img BYE")
                 used = struct.unpack_from("<I", (folder / f"{name}.img").read_bytes(), 12)[0]
@@ -81,10 +89,10 @@ def main():
             if args.prepare_only:
                 continue
         result = check(folder)
-        if variant == "A":
+        if variant == pair[0]:
             reference = result
             print("trace/state bytes", *map(len, reference))
-        elif variant == "B" and result != reference:
+        elif variant == pair[1] and result != reference:
             raise RuntimeError(f"unexpected comparison for {variant}")
         elif variant.startswith("bad") and result[1] == reference[1]:
             raise RuntimeError(f"state comparison missed {variant}")
