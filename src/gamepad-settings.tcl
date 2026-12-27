@@ -1,4 +1,16 @@
 # FM7emu gamepad assignment view and data-only settings (MIT).
+namespace eval ::fm7profiles {
+    variable media {}
+    variable current [list common 共通 [lrepeat 80 0]]
+}
+proc ::fm7profiles::activate {ids} {
+    variable media
+    variable current
+    if {$ids ne $media} {
+        set current [resolve $ids]
+        set media $ids
+    }
+}
 namespace eval ::fm7pad {
     variable window .fm7pad
     variable config_path {}
@@ -290,4 +302,109 @@ proc ::fm7pad::open {} {
     grid $window.actions -sticky e
     render
     emit padopen
+}
+
+# One data-only Tcl dictionary per medium. Profile names are dictionary keys,
+# never file names or scripts. A read or selection must not create a file.
+namespace eval ::fm7profiles {
+    variable warning {}
+    variable maxBytes 1048576
+}
+proc ::fm7profiles::path {id} {
+    if {$id ne "common" && ![regexp {^[0-9a-f]{8}-(0|[1-9][0-9]*)$} $id]} {
+        error {媒体の識別情報が正しくありません。}
+    }
+    if {$::fm7pad::config_path eq ""} {error {設定の保存先が設定されていません。}}
+    return [file join [file dirname $::fm7pad::config_path] gamepads $id.pad]
+}
+proc ::fm7profiles::check_entry {id name mapping} {
+    if {($id eq "common" && $name ne "共通") || [string trim $name] eq "" || [regexp {[[:cntrl:]]} $name]} {
+        error {設定名が正しくありません。}
+    }
+    if {[llength $mapping] != 80} {error {端子ごとに40個のキー割り当てが必要です。}}
+    foreach code $mapping {
+        if {![regexp {^(0|[1-9][0-9]{0,2})$} $code] || ($code > 127 && ($code < 257 || $code > 266))} {
+            error {割り当てるキーの番号が正しくありません。}
+        }
+    }
+}
+proc ::fm7profiles::read_data {id} {
+    variable maxBytes
+    set target [path $id]
+    if {![file exists $target]} {return {}}
+    if {![file isfile $target]} {error {設定の保存先がファイルではありません。}}
+    set channel [open $target rb]
+    try {set bytes [read $channel [expr {$maxBytes+1}]]} finally {close $channel}
+    if {[string length $bytes] > $maxBytes} {error {設定ファイルが大きすぎます。}}
+    set data [encoding convertfrom utf-8 $bytes]
+    if {[encoding convertto utf-8 $data] ne $bytes || [llength $data] != 6 ||
+        [lsort [dict keys $data]] ne {mappings selected version} || [dict get $data version] ne "1"} {
+        error {設定ファイルの形式が正しくありません。}
+    }
+    set mappings [dict get $data mappings]
+    if {[llength $mappings] != 2 * [dict size $mappings] || ![dict exists $mappings [dict get $data selected]]} {
+        error {設定名の重複または選択中の設定の欠落があります。}
+    }
+    dict for {name mapping} $mappings {check_entry $id $name $mapping}
+    return $data
+}
+proc ::fm7profiles::save {id name mapping} {
+    variable maxBytes
+    variable warning
+    check_entry $id $name $mapping
+    set target [path $id]
+    # Refuse to replace a damaged file, including unselected profiles in it.
+    set data [read_data $id]
+    if {$data eq ""} {set data [dict create version 1]}
+    dict set data selected $name
+    dict set data mappings $name [list {*}$mapping]
+    set bytes [encoding convertto utf-8 "$data\n"]
+    if {[string length $bytes] > $maxBytes} {error {設定ファイルが大きすぎます。}}
+    file mkdir [file dirname $target]
+    set temp "$target.[pid].[clock clicks].tmp"
+    set channel [open $temp {WRONLY CREAT EXCL} 0600]
+    try {
+        fconfigure $channel -translation binary
+        puts -nonewline $channel $bytes
+        close $channel
+        set channel {}
+        file rename -force -- $temp $target
+    } finally {
+        if {$channel ne ""} {catch {close $channel}}
+        if {[file exists $temp]} {file delete -- $temp}
+    }
+    set warning {}
+}
+proc ::fm7profiles::lookup {id} {
+    variable warning
+    if {[catch {read_data $id} data]} {
+        set warning "キー割り当て（$id）を読み込めません。$data"
+        return {}
+    }
+    return $data
+}
+proc ::fm7profiles::names {id} {
+    set data [lookup $id]
+    if {$data eq ""} {return {}}
+    return [dict keys [dict get $data mappings]]
+}
+proc ::fm7profiles::load {id name} {
+    set data [lookup $id]
+    if {$data eq ""} {return {}}
+    if {$name eq ""} {set name [dict get $data selected]}
+    if {![dict exists $data mappings $name]} {return {}}
+    return [dict get $data mappings $name]
+}
+proc ::fm7profiles::resolve {ids} {
+    variable warning
+    set warning {}
+    # Input order: tape, drive 1, drive 0. Absence is an empty string.
+    foreach id [linsert $ids end common] {
+        if {$id eq ""} {continue}
+        set data [lookup $id]
+        if {$data eq ""} {continue}
+        set name [dict get $data selected]
+        return [list $id $name [dict get $data mappings $name]]
+    }
+    return [list common 共通 [lrepeat 80 0]]
 }
