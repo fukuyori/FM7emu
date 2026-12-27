@@ -43,6 +43,24 @@ Source: "{#PayloadDir}\licenses\ymfm-BSD-3-Clause.txt"; DestDir: "{app}\licenses
 Source: "{#PayloadDir}\licenses\Sigma\LICENSE"; DestDir: "{app}\licenses\Sigma"; Flags: ignoreversion
 Source: "{#PayloadDir}\licenses\Sigma\SDL3-LICENSE.txt"; DestDir: "{app}\licenses\Sigma"; Flags: ignoreversion
 Source: "{#PayloadDir}\licenses\Sigma\THIRD_PARTY_NOTICES.md"; DestDir: "{app}\licenses\Sigma"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm7\fbasic30.rom"; DestDir: "{app}\bundled\7032\fm7"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm7\boot_bas.rom"; DestDir: "{app}\bundled\7032\fm7"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm7\boot_dos.rom"; DestDir: "{app}\bundled\7032\fm7"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm7\subsys_c.rom"; DestDir: "{app}\bundled\7032\fm7"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm7\kanji.rom"; DestDir: "{app}\bundled\7032\fm7"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\fbasic30.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\boot_bas.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\boot_dos.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\subsys_c.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\kanji.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\initiate.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\subsys_a.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\subsys_b.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\subsyscg.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\bundled\7032\fm77av20ex\kanji2.rom"; DestDir: "{app}\bundled\7032\fm77av20ex"; Flags: ignoreversion
+Source: "{#PayloadDir}\licenses\7032AltROMs\LICENSE"; DestDir: "{app}\licenses\7032AltROMs"; Flags: ignoreversion
+Source: "{#PayloadDir}\licenses\7032AltROMs\LICENSE-MIT.md"; DestDir: "{app}\licenses\7032AltROMs"; Flags: ignoreversion
+Source: "{#PayloadDir}\licenses\7032AltROMs\LICENSE-FONT.md"; DestDir: "{app}\licenses\7032AltROMs"; Flags: ignoreversion
 [Icons]
 Name: "{group}\FM7emu"; Filename: "{app}\FM7emu.exe"; WorkingDir: "{app}"
 Name: "{group}\Installation notes"; Filename: "{app}\INSTALL-NOTES.txt"

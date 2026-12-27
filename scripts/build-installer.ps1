@@ -26,6 +26,18 @@ if ($manifest.version -ne $Version) { throw 'Version differs from the release pa
 $expected = @('FM7emu.exe', 'SDL3.dll', 'LICENSE', 'INSTALL-NOTES.txt', 'src/disk-settings.tcl', 'src/gamepad-settings.tcl',
     'licenses/cmarrin-6809-MIT.txt', 'licenses/PC8801emu-MIT.txt', 'licenses/ymfm-BSD-3-Clause.txt',
     'licenses/Sigma/LICENSE', 'licenses/Sigma/SDL3-LICENSE.txt', 'licenses/Sigma/THIRD_PARTY_NOTICES.md')
+. "$PSScriptRoot/7032-layout.ps1"
+$bundle = @(Get-7032Layout)
+$expected += $bundle.Path
+$diskFiles = @(Get-ChildItem -LiteralPath $payload -File -Recurse -Force | ForEach-Object {
+    [IO.Path]::GetRelativePath($payload, $_.FullName).Replace('\','/')
+})
+if (Compare-Object ($expected + 'build-manifest.json') $diskFiles) {
+    throw 'Unexpected or missing file in the release directory.'
+}
+foreach ($item in $bundle) {
+    Assert-7032File (Join-Path $payload $item.Path) $item.SHA256
+}
 $actual = @($manifest.files | ForEach-Object { $_.path.Replace('\', '/') })
 if ($actual.Count -ne $expected.Count -or @(Compare-Object ($actual | Sort-Object) ($expected | Sort-Object)).Count) {
     throw 'Payload manifest must contain exactly the explicit distribution file allowlist.'
