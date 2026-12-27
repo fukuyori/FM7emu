@@ -16,8 +16,8 @@ def prepare(folder, fast):
     if not fast:
         # Reconstruct the pre-4013 renderer in A. B uses the product unchanged.
         source = path.read_text(encoding="utf8")
-        start = source.index(" VIDEO-MULTIPAGE @ $70 AND 0= IF", source.index(": VIDEO-RENDER "))
-        end = source.index("\n 16000 0 DO", start) + 1
+        start = source.index(" VIDEO-MULTIPAGE @ $70 AND 0= IF", source.index(": VIDEO-RENDER-RANGE "))
+        end = source.index("\n limit first DO", start) + 1
         path.write_text(source[:start] + source[end:], encoding="utf8")
     shutil.copy(ROOT / "prototypes/display-4003.fs", folder)
     (folder / "tests").mkdir()

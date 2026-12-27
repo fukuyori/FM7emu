@@ -41,7 +41,10 @@ VARIABLE VIDEO-MULTIPAGE
 : VIDEO-MULTIPAGE! ( byte -- )
  $77 AND VIDEO-MULTIPAGE !
  CURRENT-CPU @ >R SUB-CPU CPU-SWITCH SUB-VRAM-MAP R> CPU-SWITCH ;
+\ Reset and standalone renders overwrite the player's shared source image.
+VARIABLE VIDEO-ROWS-CACHED
 : VIDEO-RESET ( -- )
+ FALSE VIDEO-ROWS-CACHED !
  FALSE SUB-VRAM-ENABLED ! FALSE SUB-DISPLAY-ENABLED !
  0 SUB-VRAM-OFFSET ! 0 VIDEO-MULTIPAGE !
  VIDEO-PIXELS VIDEO-WIDTH VIDEO-HEIGHT * ERASE VIDEO-PALETTE 256 CELLS ERASE
@@ -54,15 +57,14 @@ CREATE VIDEO-EXPAND 256 CELLS ALLOT
 : VIDEO-PLANE-BITS ( ram offset plane -- pixels )
  DUP 4 + 1 SWAP LSHIFT VIDEO-MULTIPAGE @ AND IF 2DROP DROP 0 EXIT THEN
  $4000 * + + C@ CELLS VIDEO-EXPAND + @ ;
-: VIDEO-RENDER ( -- )
- \ Render disabled CRT output as fixed black using reserved index 8. This is an
- \ implementation policy; electrical output during blanking is not verified.
- SUB-DISPLAY-ENABLED @ 0= IF VIDEO-PIXELS VIDEO-WIDTH VIDEO-HEIGHT * 8 FILL EXIT THEN
+\ Nonempty interval of eight-pixel groups, indexed before scrolling.
+VIDEO-WIDTH 8 / CONSTANT VIDEO-ROW-BYTES
+: VIDEO-RENDER-RANGE { first limit -- }
  SUB-CPU CPU-RAM CPU-FIELD @ { vram }
  \ Bits 4..6 mask displayed planes. Bits 0..2 affect CPU access only.
  VIDEO-MULTIPAGE @ $70 AND 0= IF
   SUB-VRAM-OFFSET @ { offset }
-  16000 0 DO
+  limit first DO
    vram I offset + $3FFF AND + { addr }
    addr C@ CELLS VIDEO-EXPAND + @
    addr $4000 + C@ CELLS VIDEO-EXPAND + @ 1 LSHIFT OR
@@ -70,10 +72,17 @@ CREATE VIDEO-EXPAND 256 CELLS ALLOT
    VIDEO-PIXELS I 8 * + !
   LOOP EXIT
  THEN
- 16000 0 DO
+ limit first DO
   I SUB-VRAM-OFFSET @ + $3FFF AND { position }
   vram position 0 VIDEO-PLANE-BITS
   vram position 1 VIDEO-PLANE-BITS 1 LSHIFT OR
   vram position 2 VIDEO-PLANE-BITS 2 LSHIFT OR
   VIDEO-PIXELS I 8 * + !
  LOOP ;
+
+: VIDEO-RENDER ( -- )
+ FALSE VIDEO-ROWS-CACHED !
+ \ Render disabled CRT output as fixed black using reserved index 8. This is an
+ \ implementation policy; electrical output during blanking is not verified.
+ SUB-DISPLAY-ENABLED @ 0= IF VIDEO-PIXELS VIDEO-WIDTH VIDEO-HEIGHT * 8 FILL EXIT THEN
+ 0 VIDEO-ROW-BYTES VIDEO-HEIGHT * VIDEO-RENDER-RANGE ;
