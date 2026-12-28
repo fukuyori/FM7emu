@@ -33,12 +33,14 @@ AV20EXでは `fbasic30.rom`（なければ `7tbasic3.rom`）、`initex.rom`（�
 
 | 用途 | 受け付けるファイル名 | バイト数 | 手元のROM | 7032 Alternative ROMs |
 |---|---|---:|---|---|
-| F-BASIC | `fbasic300.rom`、`fbasic30.rom`、`7tbasic3.rom` | 31744 | `87C98494` | `5A75611F` |
-| BASIC起動 | `boot_bas.rom` | 512 | `C70F0C74` | `8016D771` |
+| FM-7 BASIC | `fbasic300.rom`、`fbasic30.rom`、`7tbasic3.rom` | 31744 | `87C98494` | `5A75611F` |
+| FM-7 BASIC起動 | `boot_bas.rom` | 512 | `C70F0C74` | `8016D771` |
+| AV20EX BASIC | `fbasic30.rom`、`7tbasic3.rom` | 31744 | `A96D19B6` | `5A75611F` |
+| AV20EX イニシエータ | `initex.rom`、`initiate.rom` | 8192 | `785CB06C` | `F1A94B11` |
 | サブシステム | `subsys_c.rom` | 10240 | `24CEC93F` | `C3C39870` |
 | 漢字（任意） | `kanji.rom` | 131072 | `62402AC9` | `3EBFCFA4` |
 
-必須3種のCRC32は2026年12月16日、漢字ROMは同月18日に手元の各ファイルから算出し、ローダーで照合した。手元のROMは機種付属のものと推測されるが、出自を確認できたわけではない。SHA1は [PLAN.md](PLAN.md) に記録している。
+FM-7用の必須3種は2026年12月16日、漢字ROMは同月18日、AV用のBASICとイニシエータは同月28日に手元のファイルからCRC32を算出し、ローダーで照合した。手元のROMの出自は特定できていない。FM-7のSHA1は [PLAN.md](PLAN.md) に記録している。
 
 `kanji.rom` は任意。選択したROMフォルダーにあれば自動で読み込む。ファイルがない場合もBASICを起動でき、漢字データの読出しはFFを返す。存在するがサイズ・CRCが合わない場合や、読出しに失敗した場合はエラーとして停止し、無視して続行しない。別フォルダーの読込に失敗した場合も古い漢字ROMを使い続けない。
 

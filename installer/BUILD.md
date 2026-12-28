@@ -68,10 +68,13 @@ manifest. It checks rejection of missing, altered and unlisted files using a
 separate copy. Supply `-AltRomRoot` as for the release script if necessary.
 
 Run `./scripts/test-bundled-boot.ps1 -PayloadDirectory <release-directory>`
-to check the FM-7 default, BASIC execution, a 16×16 kanji glyph and invalid
-ROM directories from a separate working directory. Add
-`-OriginalRomDirectory <personal-FM7-directory>` to check switching to
-F-BASIC 3.0. These checks do not install or sign the application.
+to check the FM-7 default, BASIC execution and invalid ROM directories from
+a separate working directory. It compares every pixel of a 16×16 kanji glyph
+for both models. Use `-OriginalRomDirectory <personal-FM7-directory>` and
+`-OriginalAvRomDirectory <personal-AV-directory>` to test personal ROM sets.
+Run `./scripts/test-av-boot.ps1 -PayloadDirectory <release-directory>` to
+test an IPL on each drive. Add `-RomDirectory <personal-AV-directory>` to
+repeat with personal ROMs. These checks do not install or sign the application.
 
 ## Signing
 
