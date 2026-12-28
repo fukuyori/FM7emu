@@ -1,0 +1,103 @@
+\ FM77AV20EX read-only boot trace. FM7emu (MIT).
+\ sigma tools/trace-av-boot.fs --disk0 FILE --disk1 FILE [--roms DIR]
+INCLUDE src/player.fs
+ALSO EXTENSION ALSO FM7 DEFINITIONS
+VARIABLE TR-INTERVAL
+6000 PLAYER-LIMIT ! 400 TR-INTERVAL !
+: TR-USAGE ( -- )
+ ." sigma tools/trace-av-boot.fs [--disk0 FILE] [--disk1 FILE] [--roms DIR]" CR
+ ."     [--frames N] [--interval N] (defaults: 6000 frames, every 400)" CR
+ ." FM77AV20EX; default ROM directory roms/fm77av. Image 0, read-only." CR
+ ." Events use zero-based frames and hexadecimal ports/PCs. Counts are cumulative." CR
+ ." FD1B counts register reads. bytes counts transfers acknowledged with DRQ." CR ;
+: TR-OPTION ( addr len -- )
+ 2DUP S" --interval" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-NUMBER TR-INTERVAL ! EXIT THEN
+ 2DUP S" --disk0" COMPARE 0= IF PLAYER-OPTION EXIT THEN
+ 2DUP S" --disk1" COMPARE 0= IF PLAYER-OPTION EXIT THEN
+ 2DUP S" --roms" COMPARE 0= IF PLAYER-OPTION EXIT THEN
+ 2DUP S" --frames" COMPARE 0= IF PLAYER-OPTION EXIT THEN
+ 2DUP S" --help" COMPARE 0= IF PLAYER-OPTION EXIT THEN
+ 2DROP PLAYER-ARG-ERROR THROW ;
+
+CREATE TR-READS 256 CELLS ALLOT TR-READS 256 CELLS ERASE
+CREATE TR-WRITES 256 CELLS ALLOT TR-WRITES 256 CELLS ERASE
+VARIABLE TR-DATA0 VARIABLE TR-DATA1 VARIABLE TR-STARTED
+VARIABLE TR-BYTES0 VARIABLE TR-BYTES1
+: TR-DATA@ ( -- byte )
+ FDC-OP @ 2 = XFER-STAGE @ 2 = AND FDC-DRQ @ AND IF
+  FDC-DRIVE @ CASE
+   0 OF 1 TR-BYTES0 +! ENDOF
+   1 OF 1 TR-BYTES1 +! ENDOF
+  ENDCASE
+ THEN XFER-DATA@ ;
+: TR-HEX ( n -- ) HEX . DECIMAL ;
+: TR-TIME ( -- ) ." frame=" MACHINE-FRAMES @ . ." cycle=" CYCLES @ . ;
+: TR-PORT { addr table -- }
+ addr $FD00 $FE00 WITHIN 0= IF EXIT THEN
+ table addr $FF AND CELLS + { counter }
+ counter @ 0= IF
+  TR-TIME table TR-READS = IF ." first-read=" ELSE ." first-write=" THEN
+  addr TR-HEX ." pc=" OP-PC @ TR-HEX CR
+ THEN 1 counter +! ;
+
+\ Intercept only RAM page 01 until the first instruction fetch at 0100.
+\ The bus also routes data accesses here. Those still address the original RAM.
+: TR-READ ( addr -- byte )
+ DUP $100 $200 WITHIN IF
+  DUP $100 = OP-PC @ $100 = AND IF
+   TR-TIME ." first-IPL=0100 drive=" FDC-DRIVE @ . CR
+   CPU-RAM @ $100 + 1 1 MAP-RAM
+  THEN CPU-RAM @ + C@ EXIT
+ THEN
+ DUP TR-READS TR-PORT
+ DUP $FD1B = IF FDC-DRIVE @ CASE
+  0 OF 1 TR-DATA0 +! ENDOF
+  1 OF 1 TR-DATA1 +! ENDOF
+ ENDCASE THEN
+ DUP $FD12 = TR-READS $12 CELLS + @ 1 = AND IF
+  AV-IO-READ DUP ." FD12-value=" TR-HEX CR EXIT
+ THEN AV-IO-READ ;
+: TR-WRITE ( byte addr -- )
+ DUP $100 $200 WITHIN IF CPU-RAM @ + C! EXIT THEN
+ DUP TR-WRITES TR-PORT
+ DUP $FD80 $FD94 WITHIN OVER $FD12 = OR IF
+  DUP $FF AND CELLS TR-WRITES + @ 8 <= IF
+   TR-TIME ." write=" DUP TR-HEX ." value=" OVER TR-HEX ." pc=" OP-PC @ TR-HEX CR
+  THEN
+ THEN AV-IO-WRITE ;
+: TR-PC ( -- )
+ ." main=" MAIN-CPU R.PC CPU-FIELD @ TR-HEX
+ ." sub=" SUB-CPU R.PC CPU-FIELD @ TR-HEX
+ ." basic=" BASIC-VISIBLE @ 1 AND . ." mode=" AV-MODE @ TR-HEX
+ ." bank8=" $FD88 AV-BANK C@ TR-HEX ;
+: TR-SAMPLE ( -- )
+ TR-TIME TR-PC
+ ." FD1B-0=" TR-DATA0 @ . ." FD1B-1=" TR-DATA1 @ .
+ ." bytes-0=" TR-BYTES0 @ . ." bytes-1=" TR-BYTES1 @ .
+ ." FD12-R=" TR-READS $12 CELLS + @ . ." FD12-W=" TR-WRITES $12 CELLS + @ .
+ ." FD3C-R=" TR-READS $3C CELLS + @ . ." FDC-error=" FDC-ERROR @ TR-HEX
+ VIDEO-RENDER
+ ." pixels-crc32=" 0 VIDEO-PIXELS VIDEO-WIDTH VIDEO-HEIGHT * CRC32 TR-HEX
+ ." palette-crc32=" 0 VIDEO-PALETTE 8 CELLS CRC32 TR-HEX CR ;
+: TR-MOUNT { drive -- }
+ drive PLAYER-DISK-PATH DUP @ IF PLAYER-PATH@ 0 drive DISK-OPEN ELSE DROP THEN ;
+: TR-RUN ( -- )
+ BEGIN NEXT-ARG DUP WHILE TR-OPTION REPEAT 2DROP
+ PLAYER-HELP @ IF TR-USAGE EXIT THEN
+ TRUE AV20EX ! PLAYER-ROM-DIR ROM-LOAD
+ 0 TR-MOUNT 1 TR-MOUNT TRUE FDC-PRESENT ! FM7-POWER
+ TRUE TR-STARTED ! ['] TR-DATA@ IS FDC-DATA-READ
+ ['] TR-READ IO-READ-XT ! ['] TR-WRITE IO-WRITE-XT ! 1 1 MAP-IO
+ ." reset " TR-SAMPLE
+ BEGIN MACHINE-FRAMES @ PLAYER-LIMIT @ < WHILE
+  PLAYER-LIMIT @ MACHINE-FRAMES @ - TR-INTERVAL @ MIN MACHINE-RUN TR-SAMPLE
+ REPEAT ;
+: TR-MAIN ( -- )
+ ['] TR-RUN CATCH PLAYER-DISKS-CLOSE
+ ?DUP IF ." trace error=" . TR-STARTED @ IF
+  ." frame=" MACHINE-FRAMES @ . TR-PC ." instruction=" OP-PC @ TR-HEX
+  ." bytes-0=" TR-BYTES0 @ . ." bytes-1=" TR-BYTES1 @ .
+ ELSE ." see --help" THEN CR
+  TRUE ABORT" AV boot trace failed"
+ THEN ;
+TR-MAIN BYE
