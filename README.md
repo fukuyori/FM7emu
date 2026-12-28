@@ -10,7 +10,7 @@ FORTH/Σで動かすFM-7エミュレーター。現行の製品接続はSigma 0.
 
 Sigmaの `WINDOW-TITLE` が使える環境では、メインウィンドウのタイトルに `FM7emu` と表示する。非対応の環境ではSigmaの既定のタイトルを使う。
 
-**Windows配布版**は `FM7emu.exe` を起動するだけで、同梱の7032 Alternative ROMs v1.0.13を使って7T-BASIC 3.1を起動できる。FM-7用の代替漢字ROMも含まれる。既定の機種はFM-7。`--model fm77av20ex` で[FM77AV20EXの起動機能](docs/FM77AV20EX.md)を選べる。BASICとディスクからの起動、標準128 KiBのメモリー切り替えに対応している。4096色表示にはまだ対応していない。
+**Windows配布版**は `FM7emu.exe` を起動するだけで、同梱の7032 Alternative ROMs v1.0.13を使って7T-BASIC 3.1を起動できる。FM-7用の代替漢字ROMも含まれる。既定の機種はFM-7。`--model fm77av20ex` で[FM77AV20EXの起動機能](docs/FM77AV20EX.md)を選べる。BASICとディスクからの起動、標準128 KiBのメモリー切り替え、320×200の4096色表示に対応している。
 
 ```powershell
 .\FM7emu.exe --model fm77av20ex
@@ -56,7 +56,7 @@ sigma play.fs --script examples/ready.boot --headless --frames 350
 
 ### 画面とキー操作
 
-窓は既定で640×400。640×200の画像の各行を2行にして表示し、ウィンドウの大きさを変えても表示比率8:5を保つ。横長・縦長のウィンドウでは余白を入れる。PNG保存は元の640×200のまま。文字キーはJIS配列上の位置で対応させる。WindowsのUS入力配列でも実キーを確認済み。USのShift＋2はFM-7の二重引用符、＝キーはFM-7の＾になる。ホスト側の文字ではなくキー位置で対応する。
+窓は既定で640×400。8色モードでは縦を2倍、4096色モードでは縦横を2倍にして表示し、ウィンドウの大きさを変えても表示比率8:5を保つ。横長・縦長のウィンドウでは余白を入れる。PNGは拡大前の画像を保存する。文字キーはJIS配列上の位置で対応させる。WindowsのUS入力配列でも実キーを確認済み。USのShift＋2はFM-7の二重引用符、＝キーはFM-7の＾になる。ホスト側の文字ではなくキー位置で対応する。
 
 標準のキー割当（`--keymap standard`）:
 
@@ -172,7 +172,7 @@ sigma tools/cputest.fs
 sigma play.fs --headless --frames 700 --type tests/data/basic.txt --png build/basic.png
 ```
 
-`--headless` には `--frames N` が必須。`--type FILE` はASCIIのBASICテキストを、ROMのキー入力要求に合わせて送信する。LFとCRLFを受け付ける。`--png FILE` は最終画像を640×200で保存する。`build/` はGit除外なので、新しい環境で画像を保存するときは保存先フォルダーを先に用意する。
+`--headless` には `--frames N` が必須。`--type FILE` はASCIIのBASICテキストを、ROMのキー入力要求に合わせて送信する。LFとCRLFを受け付ける。`--png FILE` は最終画像を8色モードでは640×200、4096色モードでは320×200で保存する。`build/` はGit除外なので、新しい環境で画像を保存するときは保存先フォルダーを先に用意する。
 
 試験用BASICはプログラムを入力して `LIST`、`RUN` を実行し、計算結果 `80235` と赤い線の描画を確認する。固有ROMは数値のLIST整形で行末に `!` を付ける場合がある。今回の数値では、そのROM内の処理が実行されることを命令ログで確認した。
 

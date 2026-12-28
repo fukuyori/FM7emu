@@ -106,7 +106,7 @@ DEFER PLAYER-COMMAND ( -- ) :NONAME ." sigma play.fs" ; IS PLAYER-COMMAND
  ."   --keypad-joystick Use keypad directions, 0/decimal buttons (default: numeric)" CR
  ."   --keymap NAME   Keyboard profile: standard (default) or mac" CR
  ."   --trace-disk-ui Legacy option; accepted without tracing" CR
- ."   --png FILE      Save the final 640x200 image" CR
+ ."   --png FILE      Save 640x200 (8 colors) or 320x200 (4096 colors)" CR
  ."   --scale N       Window scale, 1-3 (default: 1; 640x400)" CR
  ."   --help          Show this help" CR
  ." Keys by JIS position; PF1-PF10: F1-F10. F12: quit." CR

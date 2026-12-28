@@ -1,7 +1,7 @@
 \ FM-7 headless machine (MIT). Two 2 MHz CPUs, alternating at line-sized intervals.
 \ 127 cycles is an initial scheduling quantum (SS horizontal period 63.49 us).
 \ Sub NMI: 20 ms, suppressed during HALT (docs/SOURCES.md, MAME observation).
-127 CONSTANT MACHINE-QUANTUM
+VIDEO-LINE-CYCLES CONSTANT MACHINE-QUANTUM
 VARIABLE MACHINE-CYCLES
 VARIABLE NEXT-SUB-NMI
 VARIABLE MACHINE-FRAMES
@@ -45,7 +45,7 @@ VARIABLE MACHINE-FRAMES
 
 \ 262 lines/frame. Exact video timing and audio belong to later stages.
 : MACHINE-FRAME ( -- )
- 262 0 DO MACHINE-SLICE LOOP MACHINE-CYCLES @ SYNTH-FRAME 1 MACHINE-FRAMES +! ;
+ VIDEO-LINES 0 DO MACHINE-SLICE LOOP MACHINE-CYCLES @ SYNTH-FRAME 1 MACHINE-FRAMES +! ;
 : MACHINE-RUN ( frames -- ) 0 ?DO MACHINE-FRAME LOOP ;
 
 \ Subsystem text work area: inspect without needing a window or a video renderer.

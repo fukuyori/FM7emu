@@ -3,9 +3,10 @@
  DUP $C000 < IF SUB-VRAM-READ EXIT THEN
  DUP $D300 $D400 WITHIN IF
   DUP $D380 < IF CPU-RAM @ + C@ ELSE $D380 - SHARED-RAM + C@ THEN EXIT THEN
- \ Unlike XM7, keep blank inactive and VSYNC high to match the provisional
- \ FD12 status. The ALU is idle and sub reset is inactive. See docs/FM77AV20EX.md.
- DUP $D430 = AV20EX @ AND IF DROP $FE EXIT THEN
+ \ Same raster as FD12. ALU idle, no pending sub reset.
+ DUP $D430 = AV20EX @ AND IF
+  DROP AV-RASTER DUP 2 AND 6 LSHIFT SWAP 1 AND 2 LSHIFT OR $7A OR EXIT
+ THEN
  \ Decode mirrors according to [DC] (provisional; see SOURCES).
  $0F AND CASE
   0 OF KEY-HIGH ENDOF 1 OF KEY-LOW ENDOF
