@@ -105,3 +105,7 @@ sigma tools/trace-av-boot.fs --video --disk0 "D:\media\SOURCE3.D77" --disk1 "D:\
 次にVRAMの読み出しも作業ページ別にした場合、さらにFD32～34の読み出しをFF固定から上位4ビットがFで下位4ビットが設定値の応答に変えた場合を比較した。1,800フレーム後のPNGのSHA-256は、各ROMで3通りとも一致した。この比較では下部の文字の原因は特定できない。製品への組み込み後に文字描画時のサブCPUの書き込み先と色番号を追う。
 
 [パレットの読み出し](https://github.com/cjo666/XM7-English/blob/54aba345a08da61a01866661ebc93ee3d9df5953/VM/apalet.c#L76-L114)は機種差があり、オフセットの反映時点も[XM7](https://github.com/cjo666/XM7-English/blob/54aba345a08da61a01866661ebc93ee3d9df5953/VM/display.c#L1426-L1476)と[MAME](https://github.com/mamedev/mame/blob/24695dec49f5e88c78d0bc35fc40ab94c2ab56b9/src/mame/fujitsu/fm7_v.cpp#L674-L707)で異なる。20EX実機の挙動を決めるには機種固有の資料か実機での測定が必要。
+
+## 表示対応の範囲（#4106）
+
+最初に320×200の4096色表示、VRAMのページ切り替え、アナログパレットの書き込みを実装する。ウィンドウは縦横2倍の640×400、PNGは原寸の320×200とし、どちらも同じRGB変換を使う。8色モードのPNGは従来どおり640×200。文字の色と左上の線は組み込み後に両ROMで比較する（#4107）。20EX固有のパレット読み出しとオフセットの反映時点は別途照合する（#4108）。
