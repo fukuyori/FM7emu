@@ -34,3 +34,13 @@
  ['] SUB-IO-READ IO-READ-XT ! ['] SUB-IO-WRITE IO-WRITE-XT ! ;
 : FM7-MEMORY-RESET ( -- )
  MAIN-MEMORY-RESET SUB-MEMORY-RESET SHARED-RESET MAIN-CPU CPU-SWITCH ;
+
+\ MMR accesses use the sub CPU's bus, including its VRAM maps and device side
+\ effects. Restore the caller's live registers before propagating an I/O error.
+: AV-SUB-BUS ( ... xt -- ... )
+ CURRENT-CPU @ >R SUB-CPU CPU-SWITCH
+ CATCH R> CPU-SWITCH THROW ;
+:NONAME ( offset -- byte )
+ SUB-HALTED @ IF ['] READ AV-SUB-BUS ELSE DROP $FF THEN ; IS AV-SUB-READ
+:NONAME ( byte offset -- )
+ SUB-HALTED @ IF ['] WRITE AV-SUB-BUS ELSE 2DROP THEN ; IS AV-SUB-WRITE

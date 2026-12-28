@@ -42,11 +42,14 @@ VARIABLE TR-BYTES0 VARIABLE TR-BYTES1
 
 \ Intercept only RAM page 01 until the first instruction fetch at 0100.
 \ The bus also routes data accesses here. Those still address the original RAM.
+VARIABLE TR-IPL 0 TR-IPL !
+: TR-TRAP? ( addr -- flag )
+ $100 $200 WITHIN TR-IPL @ 0= AND 0 AV-PHYSICAL $30 = AND ;
 : TR-READ ( addr -- byte )
- DUP $100 $200 WITHIN IF
+ DUP TR-TRAP? IF
   DUP $100 = OP-PC @ $100 = AND IF
    TR-TIME ." first-IPL=0100 drive=" FDC-DRIVE @ . CR
-   CPU-RAM @ $100 + 1 1 MAP-RAM
+   TRUE TR-IPL ! CPU-RAM @ $100 + 1 1 MAP-RAM
   THEN CPU-RAM @ + C@ EXIT
  THEN
  DUP TR-READS TR-PORT
@@ -58,13 +61,14 @@ VARIABLE TR-BYTES0 VARIABLE TR-BYTES1
   AV-IO-READ DUP ." FD12-value=" TR-HEX CR EXIT
  THEN AV-IO-READ ;
 : TR-WRITE ( byte addr -- )
- DUP $100 $200 WITHIN IF CPU-RAM @ + C! EXIT THEN
+ DUP TR-TRAP? IF CPU-RAM @ + C! EXIT THEN
  DUP TR-WRITES TR-PORT
  DUP $FD80 $FD94 WITHIN OVER $FD12 = OR IF
   DUP $FF AND CELLS TR-WRITES + @ 8 <= IF
    TR-TIME ." write=" DUP TR-HEX ." value=" OVER TR-HEX ." pc=" OP-PC @ TR-HEX CR
   THEN
- THEN AV-IO-WRITE ;
+ THEN AV-IO-WRITE
+ $100 TR-TRAP? IF 1 1 MAP-IO THEN ;
 : TR-PC ( -- )
  ." main=" MAIN-CPU R.PC CPU-FIELD @ TR-HEX
  ." sub=" SUB-CPU R.PC CPU-FIELD @ TR-HEX
