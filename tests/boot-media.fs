@@ -2,10 +2,6 @@
 INCLUDE src/player.fs
 INCLUDE tests/check.fs
 ALSO GRAPHICS ALSO EXTENSION ALSO FM7 DEFINITIONS
-[UNDEFINED] BOOT-DISK [IF]
-: BM-LOAD ( -- ) S" src/boot-media.fs" SLURP-FILE OVER >R EVALUATE R> FREE THROW ;
-BM-LOAD
-[THEN]
 
 : BM-DISK ( -- addr len ) S" build/boot-media.d77" ;
 : BM-ZIP ( -- addr len ) S" build/boot-media.zip" ;
