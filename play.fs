@@ -1,4 +1,23 @@
-\ FM7emu (MIT). Run from the project root: sigma play.fs --help
+\ FM7emu (MIT). Resolve source includes beside play.fs. Restore the caller's
+\ directory before parsing options so CLI paths keep their usual meaning.
+CREATE FM7-CALLER 4096 ALLOT
+CREATE FM7-SOURCE-DIR 2048 ALLOT
+VARIABLE FM7-SOURCE-LENGTH
+: FM7-ENTER-SOURCE { a n -- }
+ a n 47 SCAN-BACK NIP a n 92 SCAN-BACK NIP MAX { size }
+ size 2048 > ABORT" Source directory too long"
+ size FM7-SOURCE-LENGTH ! a FM7-SOURCE-DIR size MOVE
+ size IF a size SET-DIR THROW THEN ;
+FM7-CALLER 4096 GET-DIR DUP 0= [IF] -4803 THROW [THEN] 2CONSTANT FM7-ORIGINAL-DIR
+SOURCEFILENAME FM7-ENTER-SOURCE
 INCLUDE src/player.fs
-FM7 FM7-START
+FM7-ORIGINAL-DIR SET-DIR THROW
+ALSO FM7
+: FM7-SOURCE-RESOURCE { a n -- addr len }
+ FM7-SOURCE-LENGTH @ { size }
+ size n + 2048 > IF ROM-PATH-ERROR THROW THEN
+ a FM7-SOURCE-DIR size + n MOVE
+ FM7-SOURCE-DIR size n + ;
+' FM7-SOURCE-RESOURCE IS PLAYER-RESOURCE
+FM7-START
 BYE

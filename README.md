@@ -52,6 +52,8 @@ sigma play.fs --script examples/ready.boot
 sigma play.fs --script examples/ready.boot --headless --frames 350
 ```
 
+起動スクリプトに `ROMS "roms/fm7"` と書くと、使用するROMを指定できる。`ROMS`、`DISK`、`TAPE` の相対パスは [`play.fs` のあるフォルダーを基準にする](docs/boot-script.md#romと媒体の場所)。`--roms` を指定した場合はそちらを優先する。
+
 ウィンドウではスクリプトの終了後に手動操作へ戻る。実行中もF12で終了できる。`--headless` では `--frames N` が必須で、指定フレームまでにスクリプトが完了しなければエラーになる。`--type` とは併用できない。配布版での使い方、命令一覧、媒体の指定方法は[起動スクリプトの書き方](docs/boot-script.md)を参照。
 
 ### 画面とキー操作

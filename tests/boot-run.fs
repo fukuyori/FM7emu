@@ -10,6 +10,15 @@ S" build/runtime.boot" PLAYER-SCRIPT PLAYER-PATH!
 : BT-TICK ( -- ) 1 BOOT-FRAMES +! BOOT-PUMP ;
 : BT-RUN ( frames -- ) 0 ?DO BT-TICK LOOP ;
 FM7-POWER
+: BT-ROOT ( a n -- a n ) 2DROP S" source-relative" ;
+' BT-ROOT IS PLAYER-RESOURCE
+T{ S" roms/fm7" BOOT-RESOURCE S" source-relative" COMPARE -> 0 }T
+T{ S" /tmp/tape.t77" BOOT-RESOURCE S" /tmp/tape.t77" COMPARE -> 0 }T
+T{ S" D:\my roms" BOOT-RESOURCE S" D:\my roms" COMPARE -> 0 }T
+T{ S" \\host\share" BOOT-RESOURCE S" \\host\share" COMPARE -> 0 }T
+' NOOP IS PLAYER-RESOURCE
+S\" ROMS \"roms/fm7\"\nSLEEP 500" BT-LOAD
+T{ BOOT-LINE @ BOOT-OP @ PLAYER-ROMS @ -> 2 BC-SLEEP 0 }T
 S\" SLEEP 500\nRESET\nSLEEP 100" BT-LOAD
 30 BT-RUN
 T{ BOOT-ACTIVE @ BOOT-LINE @ -> TRUE 1 }T

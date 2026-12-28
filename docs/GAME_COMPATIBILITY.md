@@ -180,9 +180,26 @@ FM7emu 2ddba93、WindowsのSigma 0.15.10で、FM-7のBASIC・起動・サブROM�
 | 私有T77 | Windowsで確認した範囲 | 後続確認 |
 |---|---|---|
 | FM-7 Demo | ZIPを`--tape`に指定し、`RUN""`から18000フレームで図形と文字を表示、終了0 | #3000で正常な映像との比較、操作、聴取 |
-| Lode Runner、Tape 1 Side A | `LOADM"",,R`ではFound LODEの後Bad File Mode。`RUN""`ではLoading Lode Runnerを経て26000フレームで`COMMAND>`画面、終了0 | #3001で本編開始の操作と正常な起動画面を確認 |
+| Lode Runner、Tape 1 Side A | `LOADM"",,R`ではFound LODEの後Bad File Mode。`RUN""`で`COMMAND>`を表示 | #3001でステージデータの読み込み、最初の面と左右移動を確認。下記参照 |
 
-Lode Runnerの最後の診断ではテープ位置2040434/2258856バイト、現在区間の残り294サイクル、モーター0、メインPC AF4A。テープ終端ではなくソフト側がモーターを停止していた。これだけでゲーム本編の動作確認済みとは扱わない。ログ・画像はGit除外の`build/tape-fm7demo-2994.*`、`build/tape-loderunner-*2994.*`へ保存した。原本のSHA256は前後で一致した。
+初回の診断ログ・画像はGit除外の`build/tape-fm7demo-2994.*`、`build/tape-loderunner-*2994.*`へ保存した。原本のSHA256は前後で一致した。
+
+### Lode Runnerの起動手順（#3001、2026-12-28）
+
+手元の起動スクリプトを使うと、テープ交換から最初の面の開始まで自動で進む。手元のLoader+Editorを `disks/lode-runner/loader.t77`、Stage data1を `disks/lode-runner/stage1.t77` として配置し、プロジェクトのルートで次のコマンドを実行する。複数のT77を含むZIPは、必要な2本を取り出して使う。起動スクリプト、ROM、テープはリポジトリに含めない。
+
+```powershell
+sigma play.fs --script disks/lode-runner/lode-runner.boot
+```
+
+手動で起動する場合は次の順に操作する。
+
+1. FM-7でTape 1 Side A（手元のLoader+Editorと同一内容）を挿入し、F-BASICで`RUN""`を実行する。
+2. `COMMAND>` が出たら、WindowsではCtrl＋F1で設定画面を開き、「テープ」で`Stage data1`を先頭から挿入して設定画面を閉じる。
+3. 大文字の `L`（標準設定ではShift＋L）を1回入力する。Enterは不要。`LOAD` と表示され、読み込みが始まる。ローダーのままでは末尾に達しても読み込み待ちが続く。
+4. タイトル画面が表示され、数秒待ってからSpaceを押す。最初の面（LEVEL 001）が表示される。数字の6で右、4で左に移動できる。
+
+Windowsで手元のFM-7用ROMを使い、画面を開かずにテープ交換とキー入力を行った。`COMMAND>` での停止位置は2,040,434/2,258,856バイト。大文字のLでモーターが始動し、Stage data1の1,270,612/2,607,808バイトで停止した。タイトル表示後にSpaceで最初の面に進み、6と4で主人公が左右に移動することを画像で確認した。ログと画像はGit除外の`build/lr3001*`と`build/lrstage*`に保存した。使用したZIP 2本のSHA-256は試験前後で一致した。
 
 ### FM-7 Demoの後半の表示乱れ（#3000、#3007、#3008）
 

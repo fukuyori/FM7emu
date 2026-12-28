@@ -11,8 +11,8 @@ if ($PayloadDirectory) {
     $cwd = $work.FullName
 } else {
     $program = (Get-Command sigma -CommandType Application).Source
-    $arguments += 'play.fs'
-    $cwd = $root
+    $arguments += (Join-Path $root 'play.fs')
+    $cwd = $work.FullName
 }
 if ($RomDirectory) { $arguments += @('--roms',(Resolve-Path $RomDirectory).Path) }
 $scriptPath = Join-Path $work.FullName '起動 test.boot'
@@ -35,5 +35,15 @@ try {
     Test-BootScript @('TAPE "missing.t77"') 2 'line 1 command or file error' -Failure
     Test-BootScript @('RESET') 10 'cannot be combined' -Failure -Options @('--type','unused.txt')
     Test-BootScript @('RESET') 0 'FM7 error: -4900' -Failure
-    'Boot script CLI checks passed (8).'
+    Test-BootScript @('ROMS "a"','ROMS "b"') 1 'line 2 invalid syntax' -Failure
+    if ($RomDirectory) {
+        Test-BootScript @('ROMS "absent"') 2 'Frames: 2'
+    } else {
+        $relative = if ($PayloadDirectory) { 'bundled/7032/fm7' } else { 'roms/fm7' }
+        $base = if ($PayloadDirectory) { Split-Path -Parent $program } else { $root }
+        Test-BootScript @("ROMS `"$relative`"") 2 'Frames: 2'
+        Test-BootScript @('SLEEP 500','ROMS "absent"') 2 'line 2 command or file error' -Failure
+        Test-BootScript @('ROMS "absent"') 2 'Frames: 2' -Options @('--roms',(Join-Path $base $relative))
+    }
+    'Boot script CLI checks passed.'
 } finally { Pop-Location }
