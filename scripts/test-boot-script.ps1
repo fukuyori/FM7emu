@@ -45,5 +45,8 @@ try {
         Test-BootScript @('SLEEP 500','ROMS "absent"') 2 'line 2 command or file error' -Failure
         Test-BootScript @('ROMS "absent"') 2 'Frames: 2' -Options @('--roms',(Join-Path $base $relative))
     }
+    Test-BootScript @('RESET') 2 'Frames: 2' -Options @('--png','frame.png')
+    if (-not (Test-Path -LiteralPath 'frame.png' -PathType Leaf)) { throw 'Missing frame.png' }
+    Test-BootScript @('RESET') 2 'Cannot save PNG: missing/frame\.png' -Failure -Options @('--png','missing/frame.png')
     'Boot script CLI checks passed.'
 } finally { Pop-Location }
