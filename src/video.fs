@@ -37,9 +37,31 @@ VARIABLE VIDEO-MULTIPAGE
  AV-ACTIVE-PAGE @ AV-VRAM + ;
 : SUB-VRAM-ALLOWED? ( address -- flag )
  14 RSHIFT 1 SWAP LSHIFT VIDEO-MULTIPAGE @ AND 0= SUB-VRAM-ENABLED @ AND ;
+CREATE AV-TILE-REGS 16 ALLOT AV-TILE-REGS 16 ERASE
+\ Only the unconditional tile command is implemented. D413 reads the compare
+\ result (zero until comparison is implemented); the patterns are write-only.
+: AV-TILE? ( -- flag ) AV-TILE-REGS C@ $86 = ;
+: AV-TILE@ ( address -- value )
+ DUP $D410 $D413 WITHIN OVER $D41B = OR IF
+  $D410 - AV-TILE-REGS + C@ EXIT
+ THEN
+ $D413 = IF 0 ELSE $FF THEN ;
+: AV-TILE-APPLY ( address -- )
+ $3FFF AND SUB-VRAM-ADDRESS { base }
+ AV-TILE-REGS 2 + C@ { mask }
+ AV-TILE-REGS 11 + C@ { disabled }
+ 3 0 DO
+  disabled 1 I LSHIFT AND 0= IF
+   base I 14 LSHIFT + { dest }
+   dest C@ mask AND AV-TILE-REGS 12 + I + C@ mask INVERT AND OR dest C!
+  THEN
+ LOOP ;
 : SUB-VRAM-READ ( address -- byte )
+ \ The tile engine runs before the CPU's read visibility check.
+ AV-TILE? IF DUP AV-TILE-APPLY THEN
  DUP SUB-VRAM-ALLOWED? IF SUB-VRAM-ADDRESS C@ ELSE DROP $FF THEN ;
 : SUB-VRAM-WRITE ( byte address -- )
+ AV-TILE? IF NIP AV-TILE-APPLY EXIT THEN
  DUP SUB-VRAM-ALLOWED? IF SUB-VRAM-ADDRESS C! ELSE 2DROP THEN ;
 : SUB-VRAM-MAP-PLANE { first-page pages | backing offset tail-page tail-offset -- }
  AV-ACTIVE-PAGE @ AV-VRAM first-page 8 LSHIFT + TO backing
@@ -51,6 +73,7 @@ VARIABLE VIDEO-MULTIPAGE
  tail-offset IF first-page tail-page + 1 MAP-IO tail-page 1+ TO tail-page THEN
  backing tail-offset + first-page tail-page + pages tail-page - MAP-RAM ;
 : SUB-VRAM-MAP ( -- ) \ called with SUB-CPU current
+ AV-TILE? IF 0 $C0 MAP-IO EXIT THEN
  3 0 DO
   SUB-VRAM-ENABLED @ VIDEO-MULTIPAGE @ 1 I LSHIFT AND 0= AND IF
    AV-ANALOG @ IF
@@ -58,6 +81,13 @@ VARIABLE VIDEO-MULTIPAGE
    ELSE I $40 * $40 SUB-VRAM-MAP-PLANE THEN
   ELSE I $40 * $40 MAP-IO THEN
  LOOP ;
+: AV-TILE-REMAP ( -- )
+ CURRENT-CPU @ >R SUB-CPU CPU-SWITCH SUB-VRAM-MAP R> CPU-SWITCH ;
+: AV-TILE! ( value address -- )
+ AV-TILE? >R $D410 - AV-TILE-REGS + C!
+ R> AV-TILE? <> IF AV-TILE-REMAP THEN ;
+: AV-TILE-RESET ( -- )
+ AV-TILE? AV-TILE-REGS 16 ERASE IF AV-TILE-REMAP THEN ;
 : SUB-VRAM-OFFSET! ( offset -- )
  DUP SUB-VRAM-OFFSET@ <> IF AV-ACTIVE-PAGE @ AV-OFFSET ! SUB-VRAM-MAP ELSE DROP THEN ;
 : VIDEO-MULTIPAGE! ( byte -- )
@@ -79,6 +109,7 @@ VARIABLE VIDEO-ROWS-CACHED
  AV-ANALOG ! FALSE VIDEO-ROWS-CACHED !
  CURRENT-CPU @ >R SUB-CPU CPU-SWITCH SUB-VRAM-MAP R> CPU-SWITCH ;
 : VIDEO-RESET ( -- )
+ AV-TILE-RESET
  FALSE AV-ANALOG ! 0 AV-OFFSET1 ! AV-VRAM1 $C000 ERASE
  0 AV-ACTIVE-PAGE ! 0 AV-DISPLAY-PAGE ! FALSE AV-FINE-OFFSET ! FALSE AV-NMI-MASK !
  FALSE VIDEO-ROWS-CACHED !

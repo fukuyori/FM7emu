@@ -380,6 +380,9 @@ DEFER PLAYER-FOCUSED? ( -- flag ) ' WINDOW-FOCUSED? IS PLAYER-FOCUSED?
 : FM7-START ( -- )
  FM-ENGINE-ENTRY
  ['] FM7-MAIN CATCH ?DUP IF
+  DUP AV-B-MISSING = IF
+   ." Type-B requires subsys_b.rom and subsyscg.rom in the selected ROM directory." CR
+  THEN
   DUP FM-NATIVE-UNAVAILABLE = IF
    ." Native FM requires a Sigma build with YMFM audio APIs enabled." CR
   THEN ." FM7 error: " . CR PLAYER-USAGE TRUE ABORT" player stopped" THEN ;
