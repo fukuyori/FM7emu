@@ -50,7 +50,7 @@ Only the hashes, layout and notices are kept in Git.
 The FM-7 set in `bundled/7032/fm7` runs by default. Use `--roms DIR` to
 select personal ROMs in a separate folder. The FM77AV20EX set in
 `bundled/7032/fm77av20ex` includes initex as initiate.rom and the optional
-second kanji ROM. FM77AV20EX emulation is pending. The installer checks both
+second kanji ROM. Select the AV boot path with `--model fm77av20ex`. The installer checks both
 sets and the notices against the pinned hashes independently of the manifest.
 
 Original machine ROMs, games, disk/tape files, private logs, tests, source snapshots and arbitrary

@@ -16,7 +16,7 @@ Forth音源を既定とし、`--fm-engine native`ではSigmaが提供するYM220
 
 本体の[MIT License](../LICENSE)（Copyright (c) 2026 fukuyori）は配布先の直下へ複製する。`licenses/cmarrin-6809-MIT.txt`、`PC8801emu-MIT.txt`、`ymfm-BSD-3-Clause.txt`は本リポジトリから、`licenses/Sigma/LICENSE`、`SDL3-LICENSE.txt`、`THIRD_PARTY_NOTICES.md`は使用するSigmaの導入先から複製する。
 
-7032 Alternative ROMs v1.0.13の `docs/SETUP.md` §2.5・§4 と `docs/LEGAL.md` §1・§9・§10 を参照。配布時に[配置一覧](../scripts/7032-layout.ps1)と[SHA256](../scripts/7032-hashes.json)に従い、10種類の代替ROMをFM-7用に5点、FM77AV20EX用に10点配置する。AV20EX用は収録のみ。[ライセンス文書3点](THIRD_PARTY_NOTICES.md)は漢字ROMに使われる第三者の字形の説明も含めて保持する。
+7032 Alternative ROMs v1.0.13の `docs/SETUP.md` §2.5・§4 と `docs/LEGAL.md` §1・§9・§10 を参照。配布時に[配置一覧](../scripts/7032-layout.ps1)と[SHA256](../scripts/7032-hashes.json)に従い、10種類の代替ROMをFM-7用に5点、FM77AV20EX用に10点配置する。AV20EXの起動には7032の `src/initiate/initiate.s` と `avboot.s` で確認したブートRAMの書き込み許可、イニシエータ解除、ディスク待機の手順を利用した。[ライセンス文書3点](THIRD_PARTY_NOTICES.md)は漢字ROMに使われる第三者の字形の説明も含めて保持する。
 
 機種付属ROM・ゲーム・媒体、GPLのCPU検証資料とアセンブラー、NAudioによる私有収録診断は配布物に含めない。Tcl/Tk本体も同梱せず、導入はSigmaの案内に従う。配布条件と署名手順は[配布手順](../installer/BUILD.md)を参照する。
 

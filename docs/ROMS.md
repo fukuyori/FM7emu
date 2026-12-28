@@ -21,7 +21,9 @@ sigma play.fs --roms "D:\FM7\my-roms"
 | `bundled/7032/fm7/` | `fbasic30.rom`（元の名前は `7tbasic3.rom`）、`boot_bas.rom`、`boot_dos.rom`、`subsys_c.rom`、`kanji.rom` |
 | `bundled/7032/fm77av20ex/` | 上記5点に加えて `initiate.rom`（元の名前は `initex.rom`）、`subsys_a.rom`、`subsys_b.rom`、`subsyscg.rom`、`kanji2.rom` |
 
-FM77AV20EX用は収録のみ。現行の `--roms` で選択できるのはFM-7用ROMのフォルダーで、機種は変わらない。
+`--model fm77av20ex` でAV20EX用のフォルダーに切り替わる。ソース版の既定は `roms/fm77av/`。`--roms DIR` は機種を変えず、選択した機種の検索先を置き換える。
+
+AV20EXでは `fbasic30.rom`（なければ `7tbasic3.rom`）、`initex.rom`（なければ `initiate.rom`）、`subsys_c.rom` が必要。`kanji.rom` は任意。上流の7032には別機種向けの `initiate.rom` もあるため、両方あれば `initex.rom` を優先する。[起動対応の範囲](FM77AV20EX.md)も参照。
 
 代替BASICの7T-BASIC 3.1には互換性の制限がある。たとえば、F-BASICの中間コード形式で保存したテープを読めない。ROM内の特定アドレスを直接呼び出すソフトも動かないことがある。こうした場合は手元の機種付属ROMに切り替える。代替ROMと東雲フォント由来の漢字字形の利用条件は[第三者のライセンス表示](THIRD_PARTY_NOTICES.md)を参照。
 
