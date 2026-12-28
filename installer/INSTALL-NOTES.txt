@@ -3,7 +3,7 @@ FM7emu
 Run FM7emu.exe to start 7T-BASIC with the included 7032 Alternative ROMs.
 The default FM-7 set is in bundled/7032/fm7 beside the executable. Keep that
 directory intact. The alternative BASIC and fonts can differ from the originals.
-Use --model fm77av20ex for experimental BASIC and disk boot support with the bundled AV20EX set. Extended graphics and memory banking are not supported.
+Use --model fm77av20ex for experimental BASIC and disk boot support with the bundled AV20EX set. Memory banking is supported for the standard 128 KiB configuration. Extended graphics are not supported.
 Original machine ROMs, disks, tapes and games are excluded.
 
 Forth audio is the default. Use --fm-engine native to select the native YMFM

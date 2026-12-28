@@ -3,14 +3,17 @@
 INCLUDE src/player.fs
 ALSO EXTENSION ALSO FM7 DEFINITIONS
 VARIABLE TR-INTERVAL
+VARIABLE TR-RETURN 0 TR-RETURN !
 6000 PLAYER-LIMIT ! 400 TR-INTERVAL !
 : TR-USAGE ( -- )
  ." sigma tools/trace-av-boot.fs [--disk0 FILE] [--disk1 FILE] [--roms DIR]" CR
  ."     [--frames N] [--interval N] (defaults: 6000 frames, every 400)" CR
+ ."     [--return-at N] Send Return once after N frames (default: no input)." CR
  ." FM77AV20EX; default ROM directory roms/fm77av. Image 0, read-only." CR
  ." Events use zero-based frames and hexadecimal ports/PCs. Counts are cumulative." CR
  ." FD1B counts register reads. bytes counts transfers acknowledged with DRQ." CR ;
 : TR-OPTION ( addr len -- )
+ 2DUP S" --return-at" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-NUMBER TR-RETURN ! EXIT THEN
  2DUP S" --interval" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-NUMBER TR-INTERVAL ! EXIT THEN
  2DUP S" --disk0" COMPARE 0= IF PLAYER-OPTION EXIT THEN
  2DUP S" --disk1" COMPARE 0= IF PLAYER-OPTION EXIT THEN
@@ -78,6 +81,8 @@ VARIABLE TR-IPL 0 TR-IPL !
  TR-TIME TR-PC
  ." FD1B-0=" TR-DATA0 @ . ." FD1B-1=" TR-DATA1 @ .
  ." bytes-0=" TR-BYTES0 @ . ." bytes-1=" TR-BYTES1 @ .
+ ." FD05-R=" TR-READS 5 CELLS + @ . ." sub-status=" SUB-STATUS TR-HEX
+ ." sub-command=" SHARED-RAM 2 + C@ TR-HEX
  ." FD12-R=" TR-READS $12 CELLS + @ . ." FD12-W=" TR-WRITES $12 CELLS + @ .
  ." FD3C-R=" TR-READS $3C CELLS + @ . ." FDC-error=" FDC-ERROR @ TR-HEX
  VIDEO-RENDER
@@ -94,7 +99,12 @@ VARIABLE TR-IPL 0 TR-IPL !
  ['] TR-READ IO-READ-XT ! ['] TR-WRITE IO-WRITE-XT ! 1 1 MAP-IO
  ." reset " TR-SAMPLE
  BEGIN MACHINE-FRAMES @ PLAYER-LIMIT @ < WHILE
-  PLAYER-LIMIT @ MACHINE-FRAMES @ - TR-INTERVAL @ MIN MACHINE-RUN TR-SAMPLE
+  PLAYER-LIMIT @ MACHINE-FRAMES @ - TR-INTERVAL @ MIN
+  TR-RETURN @ IF TR-RETURN @ MACHINE-FRAMES @ - MIN THEN
+  MACHINE-RUN TR-SAMPLE
+  MACHINE-FRAMES @ TR-RETURN @ = IF
+   TR-TIME ." key=Return" CR 13 KEY-SEND 0 TR-RETURN !
+  THEN
  REPEAT ;
 : TR-MAIN ( -- )
  ['] TR-RUN CATCH PLAYER-DISKS-CLOSE
