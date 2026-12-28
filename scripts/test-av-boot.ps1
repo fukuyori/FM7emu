@@ -57,5 +57,32 @@ try {
             }
         } finally { $image.Dispose() }
     }
-    'AV20EX BASIC and both IPL checks passed.'
+    # Switch to 320x200, use X as the 12-bit palette index and program all
+    # entries to RGB #BB7733 so the result is independent of the boot logo.
+    $analog = @(0x86,0x40,0xb7,0xfd,0x12, 0x8e,0,0)
+    $loop = $analog.Count
+    $analog += @(0xbf,0xfd,0x30)
+    foreach ($port in 0x32..0x34) {
+        $level = @(3,11,7)[$port-0x32]
+        $analog += @(0x86,$level,0xb7,0xfd,$port)
+    }
+    $analog += @(0x30,1, 0x8c,0x10,0)
+    $analog += @(0x26,(256+$loop-$analog.Count-2), 0x20,0xfe)
+    ([byte[]]$analog).CopyTo($disk,704)
+    $disk[27] = 0
+    [IO.File]::WriteAllBytes($path,$disk)
+    $png = Join-Path $work.FullName 'analog.png'
+    Test-AVRun @('--frames','300','--disk0',$path,'--png',$png) 'Frames: 300'
+    $image = [Drawing.Bitmap]::new($png)
+    try {
+        if ($image.Width -ne 320 -or $image.Height -ne 200) { throw "Wrong analog dimensions: $png" }
+        foreach ($x in 0,159,319) {
+            foreach ($y in 0,99,199) {
+                if (($image.GetPixel($x,$y).ToArgb() -band 0xffffff) -ne 0xbb7733) {
+                    throw "Analog marker absent at $x,$y. See $png"
+                }
+            }
+        }
+    } finally { $image.Dispose() }
+    'AV20EX BASIC, both IPL checks and analog PNG passed.'
 } finally { Pop-Location }

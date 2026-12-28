@@ -7,43 +7,73 @@ CREATE VIDEO-PALETTE 256 CELLS ALLOT
 VARIABLE SUB-VRAM-ENABLED
 VARIABLE SUB-DISPLAY-ENABLED
 VARIABLE SUB-VRAM-OFFSET
+VARIABLE AV-ANALOG
+CREATE AV-VRAM1 $C000 ALLOT
+VARIABLE AV-OFFSET1
+VARIABLE AV-ACTIVE-PAGE VARIABLE AV-DISPLAY-PAGE
+VARIABLE AV-FINE-OFFSET VARIABLE AV-NMI-MASK
+: AV-OFFSET ( page-index -- addr ) IF AV-OFFSET1 ELSE SUB-VRAM-OFFSET THEN ;
+: AV-OFFSET@ ( page-index -- offset ) AV-OFFSET @ ;
+: AV-VRAM ( page-index -- addr ) IF AV-VRAM1 ELSE SUB-CPU CPU-RAM CPU-FIELD @ THEN ;
+: VIDEO-DISPLAY-VRAM ( -- addr ) AV-DISPLAY-PAGE @ AV-VRAM ;
+: VIDEO-DISPLAY-OFFSET ( -- offset ) AV-DISPLAY-PAGE @ AV-OFFSET@ ;
+: SUB-VRAM-OFFSET@ ( -- offset ) AV-ACTIVE-PAGE @ AV-OFFSET@ ;
 VARIABLE VIDEO-MULTIPAGE
 : VIDEO-PALETTE! ( color index -- )
  CELLS VIDEO-PALETTE + >R
  DUP 1 AND IF $FF ELSE 0 THEN
  OVER 2 AND IF $FF0000 OR THEN
  SWAP 4 AND IF $FF00 OR THEN R> ! ;
-: SUB-VRAM-ADDRESS ( address -- host )
- DUP $C000 AND SWAP SUB-VRAM-OFFSET @ + $3FFF AND OR CPU-RAM @ + ;
+: SUB-VRAM-ADDRESS { address -- host }
+ AV-ANALOG @ IF $1FFF ELSE $3FFF THEN { mask }
+ address mask INVERT AND address SUB-VRAM-OFFSET@ + mask AND OR
+ AV-ACTIVE-PAGE @ AV-VRAM + ;
 : SUB-VRAM-ALLOWED? ( address -- flag )
  14 RSHIFT 1 SWAP LSHIFT VIDEO-MULTIPAGE @ AND 0= SUB-VRAM-ENABLED @ AND ;
 : SUB-VRAM-READ ( address -- byte )
  DUP SUB-VRAM-ALLOWED? IF SUB-VRAM-ADDRESS C@ ELSE DROP $FF THEN ;
 : SUB-VRAM-WRITE ( byte address -- )
  DUP SUB-VRAM-ALLOWED? IF SUB-VRAM-ADDRESS C! ELSE 2DROP THEN ;
-: SUB-VRAM-MAP-PLANE { bank | backing first-page head-pages tail-page tail-offset -- }
- CPU-RAM @ bank $4000 * + TO backing bank $40 * TO first-page
- $4000 SUB-VRAM-OFFSET @ - 256 / TO head-pages
- backing SUB-VRAM-OFFSET @ + first-page head-pages MAP-RAM
- head-pages TO tail-page SUB-VRAM-OFFSET @ $FF AND TO tail-offset
- \ A 32-byte scroll can split a 256-byte CPU page at the 16 KiB wrap.
- \ Only this page needs bytewise translation; both contiguous runs stay direct.
+: SUB-VRAM-MAP-PLANE { first-page pages | backing offset tail-page tail-offset -- }
+ AV-ACTIVE-PAGE @ AV-VRAM first-page 8 LSHIFT + TO backing
+ pages 8 LSHIFT DUP 1- SUB-VRAM-OFFSET@ AND TO offset
+ offset - 256 / TO tail-page
+ backing offset + first-page tail-page MAP-RAM
+ offset $FF AND TO tail-offset
+ \ Only the page crossing the 8 or 16 KiB wrap needs bytewise translation.
  tail-offset IF first-page tail-page + 1 MAP-IO tail-page 1+ TO tail-page THEN
- backing tail-offset + first-page tail-page + $40 tail-page - MAP-RAM ;
+ backing tail-offset + first-page tail-page + pages tail-page - MAP-RAM ;
 : SUB-VRAM-MAP ( -- ) \ called with SUB-CPU current
  3 0 DO
   SUB-VRAM-ENABLED @ VIDEO-MULTIPAGE @ 1 I LSHIFT AND 0= AND IF
-   I SUB-VRAM-MAP-PLANE
+   AV-ANALOG @ IF
+    I $40 * $20 SUB-VRAM-MAP-PLANE I $40 * $20 + $20 SUB-VRAM-MAP-PLANE
+   ELSE I $40 * $40 SUB-VRAM-MAP-PLANE THEN
   ELSE I $40 * $40 MAP-IO THEN
  LOOP ;
 : SUB-VRAM-OFFSET! ( offset -- )
- DUP SUB-VRAM-OFFSET @ <> IF SUB-VRAM-OFFSET ! SUB-VRAM-MAP ELSE DROP THEN ;
+ DUP SUB-VRAM-OFFSET@ <> IF AV-ACTIVE-PAGE @ AV-OFFSET ! SUB-VRAM-MAP ELSE DROP THEN ;
 : VIDEO-MULTIPAGE! ( byte -- )
  $77 AND VIDEO-MULTIPAGE !
  CURRENT-CPU @ >R SUB-CPU CPU-SWITCH SUB-VRAM-MAP R> CPU-SWITCH ;
 \ Reset and standalone renders overwrite the player's shared source image.
 VARIABLE VIDEO-ROWS-CACHED
+: AV-VIDEO-FLAGS! ( byte -- )
+ DUP $80 AND 0<> AV-NMI-MASK !
+ AV-NMI-MASK @ IF NMI-BIT INVERT INT-LINES @ AND INT-LINES ! THEN
+ DUP 4 AND 0<> AV-FINE-OFFSET !
+ DUP 6 RSHIFT 1 AND DUP AV-DISPLAY-PAGE @ <> IF FALSE VIDEO-ROWS-CACHED ! THEN
+ AV-DISPLAY-PAGE !
+ 5 RSHIFT 1 AND DUP AV-ACTIVE-PAGE @ <> IF
+  AV-ACTIVE-PAGE ! SUB-VRAM-MAP
+ ELSE DROP THEN ;
+: AV-ANALOG! ( flag -- )
+ 0<> DUP AV-ANALOG @ = IF DROP EXIT THEN
+ AV-ANALOG ! FALSE VIDEO-ROWS-CACHED !
+ CURRENT-CPU @ >R SUB-CPU CPU-SWITCH SUB-VRAM-MAP R> CPU-SWITCH ;
 : VIDEO-RESET ( -- )
+ FALSE AV-ANALOG ! 0 AV-OFFSET1 ! AV-VRAM1 $C000 ERASE
+ 0 AV-ACTIVE-PAGE ! 0 AV-DISPLAY-PAGE ! FALSE AV-FINE-OFFSET ! FALSE AV-NMI-MASK !
  FALSE VIDEO-ROWS-CACHED !
  FALSE SUB-VRAM-ENABLED ! FALSE SUB-DISPLAY-ENABLED !
  0 SUB-VRAM-OFFSET ! 0 VIDEO-MULTIPAGE !
@@ -60,10 +90,10 @@ CREATE VIDEO-EXPAND 256 CELLS ALLOT
 \ Nonempty interval of eight-pixel groups, indexed before scrolling.
 VIDEO-WIDTH 8 / CONSTANT VIDEO-ROW-BYTES
 : VIDEO-RENDER-RANGE { first limit -- }
- SUB-CPU CPU-RAM CPU-FIELD @ { vram }
+ VIDEO-DISPLAY-VRAM { vram }
+ VIDEO-DISPLAY-OFFSET { offset }
  \ Bits 4..6 mask displayed planes. Bits 0..2 affect CPU access only.
  VIDEO-MULTIPAGE @ $70 AND 0= IF
-  SUB-VRAM-OFFSET @ { offset }
   limit first DO
    vram I offset + $3FFF AND + { addr }
    addr C@ CELLS VIDEO-EXPAND + @
@@ -73,7 +103,7 @@ VIDEO-WIDTH 8 / CONSTANT VIDEO-ROW-BYTES
   LOOP EXIT
  THEN
  limit first DO
-  I SUB-VRAM-OFFSET @ + $3FFF AND { position }
+  I offset + $3FFF AND { position }
   vram position 0 VIDEO-PLANE-BITS
   vram position 1 VIDEO-PLANE-BITS 1 LSHIFT OR
   vram position 2 VIDEO-PLANE-BITS 2 LSHIFT OR
