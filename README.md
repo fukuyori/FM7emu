@@ -37,6 +37,19 @@ sigma play.fs --keymap mac
 
 Windowsの単体実行体とInno Setup用の作成スクリプトは[配布手順](installer/BUILD.md)を参照。製品版番号は`-Version`で明示し、署名する場合は`-Sign`と`CODESIGN_CERT`を使う。機種付属ROM、ディスク、テープ、ゲームは配布物に含めない。
 
+### 起動時の操作を自動化する
+
+`--script FILE` で、テープやディスクの交換、画面の文字列の確認、キー入力などを順に実行する。[サンプル](examples/ready.boot)はBASICの `Ready` を待って計算式を入力し、答えの `80235` を確認する。
+
+```powershell
+sigma play.fs --script examples/ready.boot
+sigma play.fs --script examples/ready.boot --headless --frames 350
+```
+
+ウィンドウではスクリプトの終了後に手動操作へ戻る。実行中もF12で終了できる。`--headless` では `--frames N` が必須で、指定フレームまでにスクリプトが完了しなければエラーになる。`--type` とは併用できない。配布版での使い方、命令一覧、媒体の指定方法は[起動スクリプトの書き方](docs/boot-script.md)を参照。
+
+### 画面とキー操作
+
 窓は既定で640×400。640×200の画像の各行を2行にして表示し、ウィンドウの大きさを変えても表示比率8:5を保つ。横長・縦長のウィンドウでは余白を入れる。PNG保存は元の640×200のまま。文字キーはJIS配列上の位置で対応させる。WindowsのUS入力配列でも実キーを確認済み。USのShift＋2はFM-7の二重引用符、＝キーはFM-7の＾になる。ホスト側の文字ではなくキー位置で対応する。
 
 標準のキー割当（`--keymap standard`）:
@@ -45,7 +58,7 @@ Windowsの単体実行体とInno Setup用の作成スクリプトは[配布手�
 |---|---|
 | F1～F10 | PF1～PF10 |
 | F11、またはShift＋Backspace | BREAK |
-| Ctrl＋F11 | リセット。ファイルからの自動入力も停止 |
+| Ctrl＋F11 | リセット。`--type` の自動入力も停止 |
 | Ctrl＋F1 | ディスク・テープ・ゲームパッドの設定画面。表示中はエミュレーションと音声出力を一時停止 |
 | F12 | 終了 |
 | 左Alt（Shiftなし） | 押している間GRAPHモード |
@@ -72,7 +85,7 @@ Mac用のキー割当（`--keymap mac`）:
 | Option＋F1 | ディスク・テープ・ゲームパッドの設定画面 |
 | Option＋F2 | カナ／英数の切り替え |
 | Option＋F3 | BREAK |
-| Option＋F11 | リセット。ファイルからの自動入力も停止 |
+| Option＋F11 | リセット。`--type` の自動入力も停止 |
 | F12 | 正常終了 |
 | 左Option＋文字 | GRAPH入力 |
 
