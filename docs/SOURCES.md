@@ -71,7 +71,7 @@ Forth音源を既定とし、`--fm-engine native`ではSigmaが提供するYM220
 | $FD20 / $FD21 | W | 漢字ROMの16ビット行アドレスの上位 / 下位 |
 | $FD22 / $FD23 | R | 指定行の左 / 右8ドット。ROM内のバイト位置は行アドレス×2 / ×2+1 |
 | $FD37 | W | マルチページ。bit6〜4 表示の禁止(G/R/B)、bit2〜0 書き込みの禁止(G/R/B)。禁止したプレーンを読むと $FF |
-| $FD38〜$FD3F | W | パレット 8 本。各 3 ビット(bit2 G、bit1 R、bit0 B)。リセット時は恒等変換 |
+| $FD38〜$FD3F | R/W | デジタルパレット8本。[XM7](https://github.com/cjo666/XM7-English/blob/54aba345a08da61a01866661ebc93ee3d9df5953/VM/ttlpalet.c#L50-L120)を参考に下位4ビットを保持し、読み出し時は上位4ビットを1にする。表示はbit2 G、bit1 R、bit0 B。初期値は色番号に8を加えた値 |
 
 漢字ROMポートは、7032AltROMs `src/7tbasic3/common/7t_deffn.inc` の説明と[MAMEのFM-7ポート説明](https://github.com/mamedev/mame/blob/master/src/mame/fujitsu/fm7.cpp#L1045-L1096)で追加照合した。128KiBを16ビットの行アドレスで参照し、左右を読んでもアドレスを加算しない。FM7emuでは任意のROMファイルを読み、リセットでラッチを0に戻す。MAMEのコードは取り込んでいない。
 

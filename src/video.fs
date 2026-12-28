@@ -26,7 +26,11 @@ VARIABLE AV-FINE-OFFSET VARIABLE AV-NMI-MASK
 : VIDEO-DISPLAY-OFFSET ( -- offset ) AV-DISPLAY-PAGE @ AV-OFFSET@ ;
 : SUB-VRAM-OFFSET@ ( -- offset ) AV-ACTIVE-PAGE @ AV-OFFSET@ ;
 VARIABLE VIDEO-MULTIPAGE
+\ FD38..FD3F retain four bits, of which only B/R/G drive the indexed image.
+CREATE VIDEO-DIGITAL 8 ALLOT
+: VIDEO-PALETTE@ ( index -- byte ) VIDEO-DIGITAL + C@ $F0 OR ;
 : VIDEO-PALETTE! ( color index -- )
+ OVER $0F AND OVER VIDEO-DIGITAL + C!
  CELLS VIDEO-PALETTE + >R
  DUP 1 AND IF $FF ELSE 0 THEN
  OVER 2 AND IF $FF0000 OR THEN
@@ -37,31 +41,67 @@ VARIABLE VIDEO-MULTIPAGE
  AV-ACTIVE-PAGE @ AV-VRAM + ;
 : SUB-VRAM-ALLOWED? ( address -- flag )
  14 RSHIFT 1 SWAP LSHIFT VIDEO-MULTIPAGE @ AND 0= SUB-VRAM-ENABLED @ AND ;
-CREATE AV-TILE-REGS 16 ALLOT AV-TILE-REGS 16 ERASE
-\ Only the unconditional tile command is implemented. D413 reads the compare
-\ result (zero until comparison is implemented); the patterns are write-only.
-: AV-TILE? ( -- flag ) AV-TILE-REGS C@ $86 = ;
-: AV-TILE@ ( address -- value )
+CREATE AV-ALU-REGS 16 ALLOT AV-ALU-REGS 16 ERASE
+VARIABLE AV-COMPARE-RESULT
+: AV-ALU? ( -- flag ) AV-ALU-REGS C@ $80 AND 0<> ;
+: AV-TILE? ( -- flag ) AV-ALU-REGS C@ $87 AND $86 = ;
+: AV-ALU@ ( address -- value )
  DUP $D410 $D413 WITHIN OVER $D41B = OR IF
-  $D410 - AV-TILE-REGS + C@ EXIT
+  $D410 - AV-ALU-REGS + C@ EXIT
  THEN
- $D413 = IF 0 ELSE $FF THEN ;
-: AV-TILE-APPLY ( address -- )
+ $D413 = IF AV-COMPARE-RESULT @ ELSE $FF THEN ;
+
+\ Compare all eight dots in parallel. Each enabled slot accepts one B/R/G
+\ combination. D41B excludes a plane; a CPU-hidden plane instead reads as FF.
+: AV-ALU-MATCH { base color | matches -- mask }
+ $FF TO matches
+ 3 0 DO
+  1 I LSHIFT { bit }
+  AV-ALU-REGS 11 + C@ bit AND 0= IF
+   VIDEO-MULTIPAGE @ bit AND IF $FF ELSE base I 14 LSHIFT + C@ THEN
+   color bit AND 0= IF INVERT THEN matches AND TO matches
+  THEN
+ LOOP matches ;
+: AV-ALU-COMPARE { base -- }
+ 0 8 0 DO
+  AV-ALU-REGS 3 + I + C@ { color }
+  color $80 AND 0= IF base color AV-ALU-MATCH OR THEN
+ LOOP AV-COMPARE-RESULT ! ;
+: AV-ALU-BYTE { old plane op -- byte }
+ AV-ALU-REGS 1+ C@ 1 plane LSHIFT AND IF $FF ELSE 0 THEN { color }
+ op CASE
+  0 OF color ENDOF
+  1 OF 0 ENDOF
+  2 OF old color OR ENDOF
+  3 OF old color AND ENDOF
+  4 OF old color XOR ENDOF
+  5 OF old INVERT ENDOF
+  6 OF AV-ALU-REGS 12 + plane + C@ ENDOF
+ ENDCASE ;
+: AV-ALU-APPLY ( address -- )
+ AV-ALU? 0= IF DROP EXIT THEN
  $3FFF AND SUB-VRAM-ADDRESS { base }
- AV-TILE-REGS 2 + C@ { mask }
- AV-TILE-REGS 11 + C@ { disabled }
+ AV-ALU-REGS C@ { command }
+ command 7 AND { op }
+ op 7 = IF base AV-ALU-COMPARE EXIT THEN
+ AV-ALU-REGS 2 + C@ { mask }
+ \ Keep masked dots unchanged. Compare the original colors before any writes.
+ command $40 AND IF
+  base AV-ALU-COMPARE AV-COMPARE-RESULT @
+  command $20 AND 0= IF INVERT THEN mask OR TO mask
+ THEN
+ AV-ALU-REGS 11 + C@ VIDEO-MULTIPAGE @ OR { disabled }
  3 0 DO
   disabled 1 I LSHIFT AND 0= IF
    base I 14 LSHIFT + { dest }
-   dest C@ mask AND AV-TILE-REGS 12 + I + C@ mask INVERT AND OR dest C!
+   dest C@ DUP mask AND SWAP I op AV-ALU-BYTE mask INVERT AND OR dest C!
   THEN
  LOOP ;
 : SUB-VRAM-READ ( address -- byte )
- \ The tile engine runs before the CPU's read visibility check.
- AV-TILE? IF DUP AV-TILE-APPLY THEN
+ AV-ALU? IF DUP AV-ALU-APPLY THEN
  DUP SUB-VRAM-ALLOWED? IF SUB-VRAM-ADDRESS C@ ELSE DROP $FF THEN ;
 : SUB-VRAM-WRITE ( byte address -- )
- AV-TILE? IF NIP AV-TILE-APPLY EXIT THEN
+ AV-ALU? IF NIP AV-ALU-APPLY EXIT THEN
  DUP SUB-VRAM-ALLOWED? IF SUB-VRAM-ADDRESS C! ELSE 2DROP THEN ;
 : SUB-VRAM-MAP-PLANE { first-page pages | backing offset tail-page tail-offset -- }
  AV-ACTIVE-PAGE @ AV-VRAM first-page 8 LSHIFT + TO backing
@@ -73,7 +113,7 @@ CREATE AV-TILE-REGS 16 ALLOT AV-TILE-REGS 16 ERASE
  tail-offset IF first-page tail-page + 1 MAP-IO tail-page 1+ TO tail-page THEN
  backing tail-offset + first-page tail-page + pages tail-page - MAP-RAM ;
 : SUB-VRAM-MAP ( -- ) \ called with SUB-CPU current
- AV-TILE? IF 0 $C0 MAP-IO EXIT THEN
+ AV-ALU? IF 0 $C0 MAP-IO EXIT THEN
  3 0 DO
   SUB-VRAM-ENABLED @ VIDEO-MULTIPAGE @ 1 I LSHIFT AND 0= AND IF
    AV-ANALOG @ IF
@@ -81,13 +121,14 @@ CREATE AV-TILE-REGS 16 ALLOT AV-TILE-REGS 16 ERASE
    ELSE I $40 * $40 SUB-VRAM-MAP-PLANE THEN
   ELSE I $40 * $40 MAP-IO THEN
  LOOP ;
-: AV-TILE-REMAP ( -- )
+: AV-ALU-REMAP ( -- )
  CURRENT-CPU @ >R SUB-CPU CPU-SWITCH SUB-VRAM-MAP R> CPU-SWITCH ;
-: AV-TILE! ( value address -- )
- AV-TILE? >R $D410 - AV-TILE-REGS + C!
- R> AV-TILE? <> IF AV-TILE-REMAP THEN ;
-: AV-TILE-RESET ( -- )
- AV-TILE? AV-TILE-REGS 16 ERASE IF AV-TILE-REMAP THEN ;
+: AV-ALU! ( value address -- )
+ AV-ALU? >R $D410 - AV-ALU-REGS + C!
+ R> AV-ALU? <> IF AV-ALU-REMAP THEN ;
+: AV-ALU-RESET ( -- )
+ AV-ALU? AV-ALU-REGS 16 ERASE AV-ALU-REGS 3 + 8 $80 FILL
+ 0 AV-COMPARE-RESULT ! IF AV-ALU-REMAP THEN ;
 : SUB-VRAM-OFFSET! ( offset -- )
  DUP SUB-VRAM-OFFSET@ <> IF AV-ACTIVE-PAGE @ AV-OFFSET ! SUB-VRAM-MAP ELSE DROP THEN ;
 : VIDEO-MULTIPAGE! ( byte -- )
@@ -109,14 +150,14 @@ VARIABLE VIDEO-ROWS-CACHED
  AV-ANALOG ! FALSE VIDEO-ROWS-CACHED !
  CURRENT-CPU @ >R SUB-CPU CPU-SWITCH SUB-VRAM-MAP R> CPU-SWITCH ;
 : VIDEO-RESET ( -- )
- AV-TILE-RESET
+ AV-ALU-RESET
  FALSE AV-ANALOG ! 0 AV-OFFSET1 ! AV-VRAM1 $C000 ERASE
  0 AV-ACTIVE-PAGE ! 0 AV-DISPLAY-PAGE ! FALSE AV-FINE-OFFSET ! FALSE AV-NMI-MASK !
  FALSE VIDEO-ROWS-CACHED !
  FALSE SUB-VRAM-ENABLED ! FALSE SUB-DISPLAY-ENABLED !
  0 SUB-VRAM-OFFSET ! 0 VIDEO-MULTIPAGE !
  VIDEO-PIXELS VIDEO-WIDTH VIDEO-HEIGHT * ERASE VIDEO-PALETTE 256 CELLS ERASE
- 8 0 DO I I VIDEO-PALETTE! LOOP ;
+ 8 0 DO I 8 OR I VIDEO-PALETTE! LOOP ;
 \ Expand a VRAM byte to eight indexed pixel bytes, MSB first, in one 64-bit cell.
 CREATE VIDEO-EXPAND 256 CELLS ALLOT
 : VIDEO-EXPAND-BYTE ( byte -- pixels )

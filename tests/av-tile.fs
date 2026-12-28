@@ -28,9 +28,9 @@ T{ 1 AT-RAW -> $A5 $3C $F0 }T
 $FF 1 WRITE
 T{ 1 AT-RAW -> $A5 0 $F0 }T
 
-\ A CPU-hidden plane can still trigger the tile engine.
+\ Access to a CPU-hidden plane triggers the engine on visible planes only.
 0 $D41B WRITE AT-COLORS 1 VIDEO-MULTIPAGE!
-T{ 2 READ 2 AT-RAW -> $FF $A5 $3C $F0 }T
+T{ 2 READ 2 AT-RAW -> $FF 0 $3C $F0 }T
 0 VIDEO-MULTIPAGE!
 
 \ Page changes, 8 KiB scroll wrap and resets must preserve the correct map.
@@ -47,7 +47,7 @@ T{ 0 AT-RAW -> $77 $3C $F0 }T
 0 $D430 WRITE
 T{ AT-MAP 0 AT-RAW $2000 AT-RAW -> TRUE TRUE $F5 $3C 0 0 0 0 }T
 $86 $D410 WRITE
-MAIN-CPU CPU-SWITCH AV-TILE-RESET
+MAIN-CPU CPU-SWITCH AV-ALU-RESET
 T{ CURRENT-CPU @ -> MAIN-CPU }T
 SUB-CPU CPU-SWITCH
 T{ AT-MAP $D410 READ $D411 READ -> TRUE TRUE 0 0 }T

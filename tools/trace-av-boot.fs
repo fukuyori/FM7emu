@@ -79,7 +79,9 @@ VARIABLE TR-FD12 0 TR-FD12 !
  TR-TIME ." video=" addr TR-HEX ." value=" value TR-HEX ." pc=" OP-PC @ TR-HEX CR ;
 : TR-SUB-WRITE { value addr -- }
  addr $C000 < IF
-  AV-TILE? IF 1 TR-TILES +! value addr SUB-IO-WRITE EXIT THEN
+  AV-ALU? IF
+   AV-TILE? IF 1 TR-TILES +! THEN value addr SUB-IO-WRITE EXIT
+  THEN
   addr SUB-VRAM-ALLOWED? IF
    addr 13 RSHIFT TR-D430 @ $20 AND IF 6 + THEN CELLS TR-BLOCKS + 1 SWAP +!
   THEN value addr SUB-IO-WRITE EXIT
