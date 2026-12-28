@@ -166,3 +166,21 @@ KEY RETURN
 ```
 
 診断ツールでは、2,400フレームまでに両ROMともドライブ1から累計89,088バイトを読み込んだ。タイル演算の起動回数は手元のROMで22,368回、7032で0回。試験用のディスク3枚のSHA-256は試験前後で一致した。ゲーム進行の検証範囲は最初のコマンドメニューまで。
+
+## 20EXのパレット読み出しとスクロールの反映時点（#4108）
+
+[機種比較資料](https://haserin09.la.coocan.jp/difference.html)、[FM77AV20EXの仕様表](https://fm-7.com/museum/products/pd64siau/)、[マニュアル目録](https://fm-7.com/museum/manuals/)を確認した。20EXでのレジスターの読み出し値や、スクロールの上位・下位の片方だけを書いた直後の実測値は特定できなかった。AV20、AV40、AV40EXの結果を20EXの仕様として採用しない。
+
+| 項目 | FM7emuで確認した動作 | 外部資料との照合 |
+|---|---|---|
+| アナログパレット | 番号123に青2、赤5、緑9を書いた後の表示用RGBは559922。FD30～34はすべてFFを返した。 | [77AVEMUの書き込み](https://github.com/captainys/77AVEMU/blob/8212b226393972db4db46b60b05ff78362b982ee/src/fm77av/fm77avio.cpp#L230-L244)に対応する[読み出し](https://github.com/captainys/77AVEMU/blob/8212b226393972db4db46b60b05ff78362b982ee/src/fm77av/fm77avio.cpp#L780-L934)には専用処理がなく、初期値はFF。[XM7](https://github.com/cjo666/XM7-English/blob/54aba345a08da61a01866661ebc93ee3d9df5953/VM/apalet.c#L76-L114)は機種により異なる。 |
+| 画面オフセット | 上位D40Eと下位D40Fはそれぞれ書くたびに反映される。 | [77AVEMU](https://github.com/captainys/77AVEMU/blob/8212b226393972db4db46b60b05ff78362b982ee/src/fm77av/crtc/fm77avcrtc.cpp#L259-L282)と[MAME](https://github.com/mamedev/mame/blob/24695dec49f5e88c78d0bc35fc40ab94c2ab56b9/src/mame/fujitsu/fm7_v.cpp#L674-L707)は個別に更新する。[XM7](https://github.com/cjo666/XM7-English/blob/54aba345a08da61a01866661ebc93ee3d9df5953/VM/display.c#L1426-L1476)は2回の書き込みを待つ。 |
+
+表中のアドレス、色、設定値は16進表記。[77AVEMUの対象機種](https://github.com/captainys/77AVEMU/blob/8212b226393972db4db46b60b05ff78362b982ee/readme.md#L47)は主にAVとAV40で、20EXの実測資料ではない。現状の動作は暫定とし、今回の調査による本体の変更は行わない。
+
+Common Source Projectでも[パレットの読み出し](https://github.com/Artanejp/common_source_project-fm7/blob/2f350e59869ad52293c768e08dd1e6137001486b/source/src/vm/fm7/fm7_mainio.cpp#L1223-L1501)は既定値FFで、[書き込み](https://github.com/Artanejp/common_source_project-fm7/blob/2f350e59869ad52293c768e08dd1e6137001486b/source/src/vm/fm7/fm7_mainio.cpp#L1767-L1783)は各レジスターに届く。一方、[オフセット](https://github.com/Artanejp/common_source_project-fm7/blob/2f350e59869ad52293c768e08dd1e6137001486b/source/src/vm/fm7/display.cpp#L2877-L2919)は作業ページごとに書き込みを2回待つ。同じ機能でも実装が分かれるため、20EXで判定する際は次の手順で比較する。
+
+### 20EX実機での比較方法
+
+- **パレット**　320×200で異なる2つの番号に別々の色を設定する。番号を交互に選び直し、FD30～34の各バイトを記録する。設定値を入れ替えた場合も調べ、下位4ビットが色に追従するかと上位ビットの値を分けて判定する。
+- **オフセット**　作業ページを固定し、オフセット0でVRAMの0000、0020、0100、0120に異なる目印を置く。D40Eに01だけを書き、次にD40Fに20を書く。リセット後は逆順にする。各書き込みの直後と次の垂直帰線期間を過ぎた後で、CPUが論理0000から読む値と画面左上の表示を別々に記録する。FM7emuの読取順は上位先行で0100→0120、下位先行で0020→0120の目印だった。
