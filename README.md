@@ -10,7 +10,7 @@ FORTH/Σで動かすFM-7エミュレーター。現行の製品接続はSigma 0.
 
 Sigmaの `WINDOW-TITLE` が使える環境では、メインウィンドウのタイトルに `FM7emu` と表示する。非対応の環境ではSigmaの既定のタイトルを使う。
 
-**Windows配布版**は `FM7emu.exe` を起動するだけで、同梱の7032 Alternative ROMs v1.0.13を使って7T-BASIC 3.1を起動できる。FM-7用の代替漢字ROMも含まれる。既定の機種はFM-7。`--model fm77av20ex` で[FM77AV20EXの起動機能](docs/FM77AV20EX.md)を選べる。BASICとディスクからの起動、標準128 KiBのメモリー切り替え、320×200の4096色表示に対応している。
+**Windows配布版**は `FM7emu.exe` を起動するだけで、同梱の7032 Alternative ROMs v1.0.13を使って7T-BASIC 3.1を起動できる。FM-7用の代替漢字ROMも含まれる。既定の機種はFM-7。`--model fm77av20ex` で[FM77AV20EXの起動機能](docs/FM77AV20EX.md)を選べる。BASICとディスクからの起動、標準128 KiBのメモリー切り替え、320×200の4096色表示、[サブシステムBへの切り替え](docs/FM77AV20EX.md#サブシステムbを使う場合)に対応している。
 
 ```powershell
 .\FM7emu.exe --model fm77av20ex
