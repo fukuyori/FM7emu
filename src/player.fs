@@ -13,8 +13,13 @@ BASE @ DECIMAL
 PLAYER-PATH: PLAYER-ROMS PLAYER-PATH: PLAYER-TYPE-PATH PLAYER-PATH: PLAYER-PNG
 PLAYER-PATH: PLAYER-SCRIPT
 VARIABLE PLAYER-STANDALONE
-: PLAYER-ROM-DEFAULT ( -- address length )
- PLAYER-STANDALONE @ IF S" bundled/7032/fm7" ELSE S" roms/fm7" THEN ;
+: PLAYER-MODEL-ROM-DIR ( av20ex? -- address length )
+ PLAYER-STANDALONE @ IF
+  IF S" bundled/7032/fm77av20ex" ELSE S" bundled/7032/fm7" THEN
+ ELSE
+  IF S" roms/fm77av" ELSE S" roms/fm7" THEN
+ THEN ;
+: PLAYER-ROM-DEFAULT ( -- address length ) AV20EX @ PLAYER-MODEL-ROM-DIR ;
 DEFER PLAYER-DEFAULT-ROM-DIR ' PLAYER-ROM-DEFAULT IS PLAYER-DEFAULT-ROM-DIR
 : PLAYER-ROM-DIR ( -- address length )
  PLAYER-ROMS @ IF PLAYER-ROMS PLAYER-PATH@ ELSE PLAYER-DEFAULT-ROM-DIR THEN ;
@@ -40,7 +45,7 @@ VARIABLE TYPE-INPUT-REQUESTED
  \ Observe the request as it is written: the sub CPU clears its command byte.
  DUP $FC82 = SUB-HALTED @ AND IF
   OVER ?DUP IF 4 = TYPE-INPUT-REQUESTED ! THEN
- THEN MAIN-IO-WRITE ;
+ THEN AV20EX @ IF AV-IO-WRITE ELSE MAIN-IO-WRITE THEN ;
 : TYPE-ATTACH ( -- )
  CURRENT-CPU @ >R MAIN-CPU CPU-SWITCH ['] TYPE-MAIN-WRITE IO-WRITE-XT ! R> CPU-SWITCH ;
 : TYPE-CLOSE ( -- )
@@ -77,9 +82,12 @@ VARIABLE TYPE-INPUT-REQUESTED
 
 DEFER PLAYER-COMMAND ( -- ) :NONAME ." sigma play.fs" ; IS PLAYER-COMMAND
 : PLAYER-USAGE ( -- )
- ." Sigma FM-7" CR ." Usage: " PLAYER-COMMAND ."  [options]" CR
- ."   --roms DIR      ROM directory (default: " PLAYER-ROM-DEFAULT TYPE
- PLAYER-STANDALONE @ IF ."  beside the executable" THEN ." )" CR
+ ." Sigma FM-7 / FM77AV20EX" CR ." Usage: " PLAYER-COMMAND ."  [options]" CR
+ ."   --model NAME    Select fm7 (default) or fm77av20ex" CR
+ ."   --roms DIR      Override the selected model's ROM directory" CR
+ ."                   Defaults" PLAYER-STANDALONE @ IF ."  relative to the executable" THEN ." :" CR
+ ."                   fm7:        " FALSE PLAYER-MODEL-ROM-DIR TYPE CR
+ ."                   fm77av20ex: " TRUE PLAYER-MODEL-ROM-DIR TYPE CR
  ."   --tape FILE     Mount a T77 or ZIP cassette (read-only)" CR
  ."   --tape-member N Select T77 file N in ZIP (0-based; single file is automatic)" CR
  ."   --tape-realtime Disable fast tape loading (default: fast loading enabled)" CR
@@ -117,7 +125,12 @@ DEFER PLAYER-COMMAND ( -- ) :NONAME ." sigma play.fs" ; IS PLAYER-COMMAND
 : PLAYER-KEYMAP! ( address length -- )
  2DUP S" standard" COMPARE 0= IF 2DROP FALSE HOST-MAC-KEYS ! EXIT THEN
  S" mac" COMPARE 0= IF TRUE HOST-MAC-KEYS ! EXIT THEN PLAYER-ARG-ERROR THROW ;
+: PLAYER-MODEL! ( address length -- )
+ 2DUP S" fm7" COMPARE 0= IF 2DROP FALSE AV20EX ! EXIT THEN
+ S" fm77av20ex" COMPARE 0= IF TRUE AV20EX ! EXIT THEN
+ ." --model requires fm7 or fm77av20ex." CR PLAYER-ARG-ERROR THROW ;
 : PLAYER-OPTION ( address length -- )
+ 2DUP S" --model" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-MODEL! EXIT THEN
  2DUP S" --keymap" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-KEYMAP! EXIT THEN
  2DUP S" --fm-engine" COMPARE 0= IF
   2DROP NEXT-ARG
