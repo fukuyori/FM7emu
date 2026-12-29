@@ -149,11 +149,16 @@ VARIABLE HOST-PAD-LEARN-INDEX -1 HOST-PAD-LEARN-INDEX !
  pad HOST-PAD-SNAPSHOT DUP HOST-PAD-RAW port CELLS + !
  HOST-PAD-ASSIGNED port CELLS + @ INVERT AND TO bits
  HOST-PAD-BINDINGS port 2* CELLS + DUP @ TO b1 CELL+ @ TO b2
- b1 0< b2 0< OR IF EXIT THEN
- b1 pad HOST-PAD-BUTTON-COUNT >= b2 pad HOST-PAD-BUTTON-COUNT >= OR IF EXIT THEN
+ \ Keep -1/-1 in the profile so automatic buttons never replace learned ones.
+ pad HOST-PAD-BUTTON-COUNT { count }
+ b1 -1 = b2 -1 = AND IF
+  0 TO b1 1 TO b2
+ ELSE
+  b1 0 count WITHIN b2 0 count WITHIN AND 0= IF EXIT THEN
+ THEN
  bits pad HOST-PAD-MAPPED? HOST-PAD-DIRECTIONS TO state
- bits 1 b1 LSHIFT AND IF state 16 OR TO state THEN
- bits 1 b2 LSHIFT AND IF state 32 OR TO state THEN
+ b1 count < IF bits 1 b1 LSHIFT AND IF state 16 OR TO state THEN THEN
+ b2 count < IF bits 1 b2 LSHIFT AND IF state 32 OR TO state THEN THEN
  state HOST-PAD-STATES port CELLS + ! ;
 : HOST-PAD-REFRESH-INNER ( -- )
  HOST-PAD-NATIVE-POLL DUP 0< IF DROP -1 HOST-PAD-ERROR ! 0 ELSE 0 HOST-PAD-ERROR ! THEN

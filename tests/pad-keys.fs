@@ -38,7 +38,7 @@ CREATE PK-SCANS 256 ALLOT
 PK-RESET
 T{ ' PK-BAD-PORT CATCH ' PK-BAD-SLOT CATCH ' PK-BAD-CODE CATCH -> -24 -24 -24 }T
 T{ ' PK-BAD-PF CATCH ' PK-BAD-GET CATCH -> -24 -24 }T
-\ Check every raw input individually on both ports without joystick bindings.
+\ Check every raw input individually on both ports with automatic buttons.
 : PK-ASSERT-SLOT { slot port -- }
  PK-RESET FALSE PK-MAPPED ! 2 PK-COUNT !
  port IF 0 HOST-PAD-CLEAR PK-PORT1 ELSE PK-PORT0 THEN -1 -1 port HOST-PAD-CONFIG!
@@ -50,7 +50,20 @@ T{ ' PK-BAD-PF CATCH ' PK-BAD-GET CATCH -> -24 -24 }T
  THEN
  T{ PK-NEXT PK-NEXT port HOST-PAD-RAW@ port HOST-PAD-STATE@ -> -1 slot 1+ 1 slot LSHIFT 0 }T ;
 : PK-SLOTS ( -- ) 2 0 DO 40 0 DO I J PK-ASSERT-SLOT LOOP LOOP ;
-PK-SLOTS PK-RESET
+PK-SLOTS
+\ Automatic buttons coexist with key assignments and survive clearing them.
+PK-RESET FALSE PK-MAPPED ! PK-PORT0 -1 -1 0 HOST-PAD-CONFIG!
+3 PK-BUTTONS ! 2 PK-HAT !
+T{ PK-NEXT PK-NEXT 0 HOST-PAD-STATE@ -> -1 -1 56 }T
+32 0 0 HOST-PAD-KEY!
+T{ PK-NEXT PK-NEXT 0 HOST-PAD-STATE@ -> -1 32 40 }T
+HOST-PAD-KEYS-CLEAR
+T{ PK-NEXT PK-NEXT 0 HOST-PAD-STATE@ -> -1 -1 56 }T
+T{ 0 HOST-PAD-CONFIG@ 2SWAP 2DROP -> -1 -1 }T
+PK-PORT0 3 2 0 HOST-PAD-CONFIG!
+T{ PK-NEXT PK-NEXT 0 HOST-PAD-STATE@ -> -1 -1 8 }T
+4 PK-BUTTONS ! T{ PK-NEXT 0 HOST-PAD-STATE@ -> -1 40 }T
+PK-RESET
 \ A reassigned control is removed from its port. Other controls still work.
 32 0 0 HOST-PAD-KEY! 3 PK-BUTTONS ! 1 PK-HAT !
 T{ 0 0 HOST-PAD-KEY@ 0 1 HOST-PAD-KEY@ -> 32 0 }T
@@ -89,6 +102,12 @@ PK-RESET 52 36 0 HOST-PAD-KEY! 56 38 0 HOST-PAD-KEY!
 -32768 PK-X ! -32768 PK-Y !
 T{ PK-NEXT PK-NEXT PK-NEXT 0 HOST-PAD-STATE@ -> -1 56 52 0 }T
 FALSE HOST-REPEAT-ENABLED ! 60 PK-TICKS T{ PK-TAKE -> -1 }T
+\ Arrow diagonals send two cursor codes without joystick input.
+PK-RESET 30 32 0 HOST-PAD-KEY! 28 33 0 HOST-PAD-KEY! 3 PK-HAT !
+T{ PK-NEXT PK-NEXT PK-NEXT 0 HOST-PAD-STATE@ -> -1 30 28 0 }T
+PK-RESET 29 36 0 HOST-PAD-KEY! 31 39 0 HOST-PAD-KEY!
+-32768 PK-X ! 32767 PK-Y !
+T{ PK-NEXT PK-NEXT PK-NEXT 0 HOST-PAD-STATE@ -> -1 31 29 0 }T
 \ A held PF key never repeats, even after more than a normal repeat delay.
 PK-RESET 257 1 0 HOST-PAD-KEY! 2 PK-BUTTONS !
 T{ PK-NEXT PK-NEXT 60 PK-TICKS PK-TAKE -> -1 257 -1 }T

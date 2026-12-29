@@ -36,7 +36,7 @@ proc ::fm7pad::validate {data} {
         if {$p ni {0 1} || [lsort [dict keys $s]] ne {b1 b2 guid}} {error {端子の設定が正しくありません。}}
         if {![regexp {^[0-9a-fA-F]{32}$} [dict get $s guid]]} {error {機器の識別情報が正しくありません。}}
         dict set ports $p guid [string tolower [dict get $s guid]]
-        # A keyboard-only pad needs a device but no joystick buttons.
+        # Two unregistered buttons select the automatic joystick pair.
         if {[dict get $s b1] eq "-1" && [dict get $s b2] eq "-1"} {continue}
         foreach k {b1 b2} {
             set b [dict get $s $k]
@@ -124,7 +124,11 @@ proc ::fm7pad::capture_status {p slot status {button -1}} {
             if {$button < 0 || $button > 31 || ![dict exists $draft ports $p]} {error {invalid button}}
             dict set draft ports $p b[expr {$slot+1}] $button
             set learning -1
-            set message {登録しました。「保存して閉じる」で確定します。}
+            if {[dict get $draft ports $p b[expr {2-$slot}]] < 0} {
+                set message {もう一方のボタンも登録してください。}
+            } else {
+                set message {登録しました。「保存して閉じる」で確定します。}
+            }
         }
         cancel {set learning -1; set message {ボタン登録を中止しました。}}
         error {set learning -1; set message {機器が切断されたか、登録できませんでした。}}
@@ -245,12 +249,13 @@ proc ::fm7pad::render {} {
     variable pending
     if {![winfo exists $window]} {return}
     set names [list {未接続}]
-    foreach row $devices {lassign $row i id guid name mapped; lappend names "$name （機器[expr {$i+1}]・[expr {$mapped ? {標準配置} : {個別登録}}]）"}
+    foreach row $devices {lassign $row i id guid name mapped; lappend names "$name （機器[expr {$i+1}]・[expr {$mapped ? {標準配置} : {機器固有の配置}}]）"}
     foreach p {0 1} {
         set c $window.p$p
         $c.device configure -values $names
         set selected($p) {未接続}
         set assigned [dict exists $draft ports $p]
+        set automatic 0
         if {$assigned} {
             set guid [dict get $draft ports $p guid]
             set selected($p) {設定済みの機器 · 未接続}
@@ -260,7 +265,8 @@ proc ::fm7pad::render {} {
             foreach row $matching {
                 lassign $row i id g name mapped
                 if {[llength $matching] == 1 || $chosen($p) eq [list $i $id]} {
-                    set selected($p) "$name （機器[expr {$i+1}]・[expr {$mapped ? {標準配置} : {個別登録}}]）"
+                    set selected($p) [lindex $names [expr {$i+1}]]
+                    set automatic [expr {[dict get $draft ports $p b1] == -1 && [dict get $draft ports $p b2] == -1}]
                     break
                 }
             }
@@ -269,6 +275,7 @@ proc ::fm7pad::render {} {
             set b -1
             if {$assigned} {set b [dict get $draft ports $p b[expr {$slot+1}]]}
             set labels($p,$slot) [expr {$b >= 0 ? "ボタン番号 [expr {$b+1}]" : "未登録"}]
+            if {$automatic} {set labels($p,$slot) "自動（ボタン番号 [expr {$slot+1}]）"}
             $c.learn$slot state [expr {$assigned && $learning < 0 && $pending($p) eq "" ? "!disabled" : "disabled"}]
         }
         $c.device state [expr {$learning < 0 ? "readonly" : "disabled"}]
@@ -293,7 +300,7 @@ proc ::fm7pad::open {} {
     set active 1
     set learning -1
     foreach p {0 1} {set pending($p) {}; set chosen($p) {}; set connection($p) {接続状態を確認中…}}
-    set message {キー入力だけに使う場合は、機器を選んで「キー割り当て…」を開いてください。}
+    set message {キーを割り当てた操作は、そのキーだけを送ります。}
     if {$::fm7profiles::warning ne ""} {set message $::fm7profiles::warning}
     toplevel $window
     wm title $window {FM-7 ゲームパッド設定}
@@ -320,7 +327,7 @@ proc ::fm7pad::open {} {
     }
     ttk::button $window.keysButton -text {キー割り当て…} -command ::fm7editor::show
     grid $window.keysButton -sticky ew -padx 14 -pady 4
-    ttk::label $window.note -text {ジョイスティックを使う場合はボタンを2つ登録します。} -wraplength 420
+    ttk::label $window.note -text {通常はボタン番号1・2を使います。変更する場合は両方のボタンを登録してください。} -wraplength 420
     ttk::label $window.status -textvariable ::fm7pad::message -wraplength 420
     grid $window.note -sticky w -padx 14 -pady 4
     grid $window.status -sticky w -padx 14 -pady 4
@@ -552,15 +559,26 @@ proc ::fm7editor::assign {code} {
     $w.slots set $slot key $label
     $w.key set $label
 }
-proc ::fm7editor::preset {} {
+proc ::fm7editor::preset {directions up down left right} {
     variable mapping
     variable port
     variable message
-    foreach index {0 1 2 3 32 33 34 35 36 37 38 39} code {32 122 120 13 56 54 50 52 52 54 56 50} {
+    # Hat order is up/right/down/left, stick order is left/right/up/down.
+    set codes [list 32 122 120 13 $up $right $down $left $left $right $up $down]
+    foreach index {0 1 2 3 32 33 34 35 36 37 38 39} code $codes {
         lset mapping [expr {40*$port+$index}] $code
     }
     change_port
-    set message {上下左右に8・2・4・6、ボタン1～4にSPACE・Z・X・RETURNを割り当てました。}
+    set message "上下左右に${directions}、ボタン1～4にSPACE・Z・X・RETURNを割り当てました。"
+}
+proc ::fm7editor::clear_all {} {
+    variable mapping
+    variable port
+    variable message
+    set first [expr {40*$port}]
+    set mapping [lreplace $mapping $first [expr {$first+39}] {*}[lrepeat 40 0]]
+    change_port
+    set message "端子[expr {$port+1}]のキー割り当てを全て解除しました。「保存して適用」で確定します。"
 }
 proc ::fm7editor::commit {} {
     variable id
@@ -615,7 +633,11 @@ proc ::fm7editor::show {} {
     ttk::combobox $w.port -state readonly -width 12 -values {端子1 端子2}
     $w.port current 0
     bind $w.port <<ComboboxSelected>> ::fm7editor::change_port
-    ttk::button $w.preset -text テンキー操作を割り当て -command ::fm7editor::preset
+    ttk::frame $w.actions
+    ttk::button $w.preset -text テンキー操作を割り当て -command {::fm7editor::preset 8・2・4・6 56 50 52 54}
+    ttk::button $w.arrows -text 矢印キー操作を割り当て -command {::fm7editor::preset 矢印キー 30 31 29 28}
+    ttk::button $w.clearAll -text 全て解除 -command ::fm7editor::clear_all
+    pack $w.preset $w.arrows $w.clearAll -in $w.actions -side left -padx 4
     ttk::label $w.tip -text {ゲームパッドを操作するか、一覧で割り当てたい操作を選んでください。}
     ttk::treeview $w.slots -show headings -columns {input key} -height 10 \
         -selectmode browse -yscrollcommand [list $w.scroll set]
@@ -637,7 +659,7 @@ proc ::fm7editor::show {} {
     grid $w.targetLabel $w.target - - -sticky ew -padx 8 -pady 5
     grid $w.nameLabel $w.name - - -sticky ew -padx 8 -pady 4
     grid $w.help - - - -sticky w -padx 8 -pady 2
-    grid $w.portLabel $w.port $w.preset - -sticky ew -padx 8 -pady 5
+    grid $w.portLabel $w.port $w.actions - -sticky ew -padx 8 -pady 5
     grid $w.tip - - - -sticky w -padx 8 -pady 4
     grid $w.slots - - $w.scroll -sticky nsew -padx 8
     grid $w.keyLabel $w.key $w.clear - -padx 8 -sticky ew -pady 6
