@@ -15,7 +15,7 @@ Sigmaの `WINDOW-TITLE` が使える環境では、メインウィンドウの�
 ```powershell
 .\FM7emu.exe --model fm77av20ex
 .\FM7emu.exe --model fm77av20ex --roms "D:\FM7\my-av-roms"
-sigma play.fs --model fm77av20ex --script examples/ready.boot
+sigma play.fs --model fm77av20ex --script disks/scripts/ready.boot
 ```
 
 F-BASICの中間コード形式で保存したテープを読む場合などは、手元の機種付属ROM一式を別フォルダーに置き、`--roms` で切り替える。指定したフォルダーだけを使う。以下のパスは実際の配置に合わせる。
@@ -45,11 +45,11 @@ Windowsの単体実行体とInno Setup用の作成スクリプトは[配布手�
 
 ### 起動時の操作を自動化する
 
-`--script FILE` で、テープやディスクの交換、画面の文字列の確認、キー入力などを順に実行する。[サンプル](examples/ready.boot)はBASICの `Ready` を待って計算式を入力し、答えの `80235` を確認する。
+`--script FILE` で、テープやディスクの交換、画面の文字列の確認、キー入力などを順に実行する。[サンプル](disks/scripts/ready.boot)はBASICの `Ready` を待って計算式を入力し、答えの `80235` を確認する。
 
 ```powershell
-sigma play.fs --script examples/ready.boot
-sigma play.fs --script examples/ready.boot --headless --frames 350
+sigma play.fs --script disks/scripts/ready.boot
+sigma play.fs --script disks/scripts/ready.boot --headless --frames 350
 ```
 
 起動スクリプトに `ROMS "roms/fm7"` と書くと、使用するROMを指定できる。`ROMS`、`DISK`、`TAPE` の相対パスは [`play.fs` のあるフォルダーを基準にする](docs/boot-script.md#romと媒体の場所)。`--roms` を指定した場合はそちらを優先する。
@@ -117,6 +117,24 @@ Ctrl＋F1（Mac割当ではOption＋F1）で設定画面を開き、「ゲーム
 - **ジョイスティック対応のゲーム**ではFM音源カードを有効にし、機器を選んで「保存して閉じる」を押す。既定では物理ボタン1・2を使う。手動で登録した場合はその2つを優先する。キーを割り当てた操作は、そのキーだけを送る。「キー割り当て…」で「全て解除」→「保存して適用」を選ぶと、選択中の端子を通常のジョイスティック操作に戻せる。
 
 起動時と媒体交換時には、テープ、ドライブ1、ドライブ0、共通の順に保存済みのキー割り当てを探す。個別の割り当てや解除、ゲーム別の保存方法は[ゲームパッドの設定](docs/GAMEPAD.md)を参照。
+
+## FM-7のDOS起動（OS-9など）
+
+DOS起動用のディスクをドライブ0に指定し、`--boot dos` を付ける。次の例では、手元のOS-9 Level 1のディスクイメージを使う。
+
+```powershell
+sigma play.fs --boot dos --disk0 "disks/OS9L1V12.D88"
+```
+
+OS-9 Level 1 V1.2では、時刻入力の `Time ?` でEnterを押すとシェルに進める。`OS9:` で `dir` と入力してEnterを押すとファイル一覧が表示される。
+
+[OS-9起動スクリプト](disks/scripts/os9.boot)には `BOOT DOS` があるため、`--script` だけで起動できる。ドライブ0への挿入、リセット、時刻入力のスキップを自動で行い、`OS9:` から手動で操作できる。ディスクの場所が異なる場合はスクリプトの `DISK 0` のパスを変更する。
+
+```powershell
+sigma play.fs --script disks/scripts/os9.boot
+```
+
+リセット後もDOS起動を維持する。BASICに戻すにはOS-9のディスクやスクリプトを指定せずに `sigma play.fs` で起動し直す。ディスクの拡張子で起動モードは切り替わらない。[必要なROMと選択順](docs/ROMS.md#fm-7の起動モード)を参照。
 
 ## ディスク版BASIC
 

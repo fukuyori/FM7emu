@@ -5,6 +5,8 @@ CREATE BOOT-ROM $200 ALLOT
 CREATE SUB-ROM $2800 ALLOT
 VARIABLE AV20EX
 FALSE AV20EX !
+VARIABLE FM7-DOS-BOOT
+FALSE FM7-DOS-BOOT !
 CREATE AV-INIT-ROM $2000 ALLOT
 CREATE AV-SUB-B $2000 ALLOT
 CREATE AV-SUB-CG $2000 ALLOT
@@ -56,11 +58,20 @@ VARIABLE ROM-DIRECTORY-LENGTH
   checksum $62402AC9 <> checksum $3EBFCFA4 <> AND IF ROM-CRC-ERROR TO failure THEN
  THEN
  failure IF ROM-KANJI-CLEAR failure THROW THEN TRUE KANJI-PRESENT ! ;
+: ROM-LOAD-DOS ( -- )
+ S" boot_dos_a.rom" ROM-EXISTS? IF S" boot_dos_a.rom" ELSE
+  S" boot_dos.rom" ROM-EXISTS? 0= IF
+   ." --boot dos requires boot_dos_a.rom or boot_dos.rom in the ROM directory." CR
+   ROM-PATH-ERROR THROW
+  THEN S" boot_dos.rom"
+ THEN BOOT-ROM $200 $BF441864 $8D64D2CE ROM-IMAGE ;
 : ROM-LOAD-FM7 ( -- )
  S" fbasic300.rom" ROM-EXISTS? IF S" fbasic300.rom" ELSE
  S" fbasic30.rom" ROM-EXISTS? IF S" fbasic30.rom" ELSE S" 7tbasic3.rom" THEN THEN
  BASIC-ROM $7C00 $87C98494 $5A75611F ROM-IMAGE
- S" boot_bas.rom" BOOT-ROM $200 $C70F0C74 $8016D771 ROM-IMAGE ;
+ FM7-DOS-BOOT @ IF ROM-LOAD-DOS ELSE
+  S" boot_bas.rom" BOOT-ROM $200 $C70F0C74 $8016D771 ROM-IMAGE
+ THEN ;
 : ROM-LOAD-AV-INIT ( -- )
  \ Upstream 7032 also has an initiate.rom for a different model.
  S" initex.rom" ROM-EXISTS? IF S" initex.rom" ELSE S" initiate.rom" THEN

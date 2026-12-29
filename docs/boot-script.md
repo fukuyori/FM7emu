@@ -2,9 +2,11 @@
 
 `--script FILE` で起動時に一度だけ自動操作を行う。ウィンドウでは最後の命令が終わると、そのままキーボードやゲームパッドで操作できる。実行中は手動入力や設定画面の呼び出しを受け付けない。中断してFM7emuを終了するにはF12を押すか、ウィンドウを閉じる。
 
+起動スクリプトは `disks/scripts/` にまとめる。Gitで共有するのは [ready.boot](../disks/scripts/ready.boot) と [os9.boot](../disks/scripts/os9.boot) の2本。ほかのスクリプトと媒体はローカルに置く。
+
 ## まずBASICで計算する
 
-次の3行をUTF-8で `ready.boot` に保存する。リポジトリの [examples/ready.boot](../examples/ready.boot) も同じ内容である。
+次の3行をUTF-8で `ready.boot` に保存する。リポジトリの [disks/scripts/ready.boot](../disks/scripts/ready.boot) も同じ内容である。
 
 ```text
 WAIT "Ready"
@@ -21,8 +23,8 @@ Windows配布版では、自分で保存したファイルを指定する。以�
 ソースからはリポジトリのルートで次のように実行する。[ROMの準備](ROMS.md)も参照。
 
 ```powershell
-sigma play.fs --script examples/ready.boot
-sigma play.fs --script examples/ready.boot --headless --frames 350
+sigma play.fs --script disks/scripts/ready.boot
+sigma play.fs --script disks/scripts/ready.boot --headless --frames 350
 ```
 
 2つ目の例はウィンドウを開かず、350フレーム動かして終了する。出力の `80235` と `Frames: 350` を確認する。`--headless` では `--frames N` が必須。スクリプトが先に終わっても指定フレームまで動作する。`RESET` を挟んでもフレーム数は起動時から通算する。`--type FILE` と `--script FILE` は併用できない。
@@ -39,6 +41,7 @@ RESET
 
 - `ROMS` は1ファイルに1回だけ書ける。どこに書いても起動前に適用する。途中のROM交換には使えない。
 - ROMの選択順は、コマンドラインの `--roms`、スクリプトの `ROMS`、機種別の既定値。指定先が読めない場合はエラーで停止する。機種は従来どおり `--model` で選ぶ。
+- FM-7の起動モードはコマンドラインの `--boot`、スクリプトの `BOOT`、既定のBASICの順に優先する。`BOOT` は記述位置にかかわらずROMの読み込み前に適用され、`RESET` 後も維持される。[必要なROM](ROMS.md#fm-7の起動モード)を参照。
 - `ROMS`、`DISK`、`TAPE` の相対パスは `play.fs` のあるフォルダーを基準にする。スクリプトの置き場所には依存しない。
 - SAVESYS版をソース版と共用する場合は、`play.fs` のあるフォルダーから起動する。作業フォルダーに `play.fs` がない場合は配布フォルダーを基準にする。同梱の代替ROMを使う場合は `ROMS` を省略できる。
 - 絶対パスはそのまま使う。`--script` や `--roms` などコマンドラインの相対パスは、起動した作業フォルダーを基準にする。
@@ -56,6 +59,7 @@ RESET
 | 命令 | 動作 |
 |---|---|
 | `ROMS "path"` | 起動前にROMフォルダーを指定する。指定文字列は1,900バイトまで。 |
+| `BOOT DOS` / `BOOT BASIC` | FM-7の起動モードをファイル内で1回だけ指定できる。DOS起動はFM77AV20EXでは選べない。 |
 | `TAPE "path"` | T77を先頭から挿入する。テープは読み取り専用。 |
 | `DISK 0 "path"` | ドライブ0にD77／D88を挿入する。ドライブ1には `DISK 1 "path"` を使う。挿入時は読み取り専用。 |
 | `RESET` | 挿入中の媒体を保持して本体をリセットし、次の命令に進む。テープを先頭に戻すには `TAPE` で挿入し直す。 |

@@ -214,7 +214,7 @@ FM7emu 2ddba93、WindowsのSigma 0.15.10で、FM-7のBASIC・起動・サブROM�
 手元の起動スクリプトを使うと、テープ交換から最初の面の開始まで自動で進む。手元のLoader+Editorを `disks/lode-runner/loader.t77`、Stage data1を `disks/lode-runner/stage1.t77` として配置し、プロジェクトのルートで次のコマンドを実行する。複数のT77を含むZIPは、必要な2本を取り出して使う。起動スクリプト、ROM、テープはリポジトリに含めない。
 
 ```powershell
-sigma play.fs --script disks/lode-runner/lode-runner.boot
+sigma play.fs --script disks/scripts/lode-runner.boot
 ```
 
 手動で起動する場合は次の順に操作する。

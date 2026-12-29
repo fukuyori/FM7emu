@@ -36,6 +36,9 @@ try {
     Test-BootScript @('RESET') 10 'cannot be combined' -Failure -Options @('--type','unused.txt')
     Test-BootScript @('RESET') 0 'FM7 error: -4900' -Failure
     Test-BootScript @('ROMS "a"','ROMS "b"') 1 'line 2 invalid syntax' -Failure
+    Test-BootScript @('BOOT DOS','BOOT BASIC') 1 'line 2 invalid syntax' -Failure
+    Test-BootScript @('BOOT DOS') 1 'line 1 BOOT DOS requires --model fm7' -Failure -Options @('--model','fm77av20ex')
+    Test-BootScript @('BOOT DOS','WAIT "Ready"') 350 'Frames: 350' -Options @('--boot','basic')
     if ($RomDirectory) {
         Test-BootScript @('ROMS "absent"') 2 'Frames: 2'
     } else {

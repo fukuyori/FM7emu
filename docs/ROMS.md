@@ -27,6 +27,19 @@ AV20EXでは `fbasic30.rom`（なければ `7tbasic3.rom`）、`initex.rom`（�
 
 代替BASICの7T-BASIC 3.1には互換性の制限がある。たとえば、F-BASICの中間コード形式で保存したテープを読めない。ROM内の特定アドレスを直接呼び出すソフトも動かないことがある。こうした場合は手元の機種付属ROMに切り替える。代替ROMと東雲フォント由来の漢字字形の利用条件は[第三者のライセンス表示](THIRD_PARTY_NOTICES.md)を参照。
 
+## FM-7の起動モード
+
+起動スクリプトでは `BOOT DOS` または `BOOT BASIC` で選択できる。コマンドラインの `--boot` を明示するとそちらが優先される。
+
+| 起動オプション | ブートROM | リセット直後の `$8000～$FBFF` |
+|---|---|---|
+| `--boot basic`（既定） | `boot_bas.rom` | BASIC ROM |
+| `--boot dos` | `boot_dos_a.rom`、なければ `boot_dos.rom` | RAM（64 KiB RAMモード） |
+
+FM-7では選択したブートROMに加え、どちらのモードでもBASIC ROMとサブシステムROMが必要。DOS起動後も `$FD0F` の読み出しでBASIC ROM、書き込みでRAMに切り替わる。リセットすると選択した初期状態に戻る。DOS用ROMのサイズやCRC32が合わない場合は別のROMに切り替えずエラーで停止する。
+
+`--boot dos` はFM-7専用。`--model fm77av20ex` との併用はエラーになる。OS-9のディスクは各自で用意する。[起動例](../README.md#fm-7のdos起動os-9など)を参照。
+
 ## 対応するファイルとCRC32
 
 `src/rom.fs` はファイル全体のサイズとCRC32を照合する。次のどちらかに一致するものだけを受け付ける。
@@ -35,6 +48,7 @@ AV20EXでは `fbasic30.rom`（なければ `7tbasic3.rom`）、`initex.rom`（�
 |---|---|---:|---|---|
 | FM-7 BASIC | `fbasic300.rom`、`fbasic30.rom`、`7tbasic3.rom` | 31744 | `87C98494` | `5A75611F` |
 | FM-7 BASIC起動 | `boot_bas.rom` | 512 | `C70F0C74` | `8016D771` |
+| FM-7 DOS起動 | `boot_dos_a.rom`、`boot_dos.rom` | 512 | `BF441864` | `8D64D2CE` |
 | AV20EX BASIC | `fbasic30.rom`、`7tbasic3.rom` | 31744 | `A96D19B6` | `5A75611F` |
 | AV20EX イニシエータ | `initex.rom`、`initiate.rom` | 8192 | `785CB06C` | `F1A94B11` |
 | サブシステム | `subsys_c.rom` | 10240 | `24CEC93F` | `C3C39870` |

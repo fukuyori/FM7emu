@@ -42,7 +42,7 @@ $path = Join-Path $work.FullName 'probe.d77'
 Add-Type -AssemblyName System.Drawing
 Push-Location $cwd
 try {
-    Test-AVRun @('--frames','350','--script',"$root/examples/ready.boot") '(?s)Ready.*80235 .*Frames: 350'
+    Test-AVRun @('--frames','350','--script',"$root/disks/scripts/ready.boot") '(?s)Ready.*80235 .*Frames: 350'
     foreach ($drive in 0,1) {
         $disk[27] = 16*$drive # 2D in drive 0, 2DD in drive 1
         [IO.File]::WriteAllBytes($path,$disk)

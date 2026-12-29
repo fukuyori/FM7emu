@@ -1,7 +1,11 @@
 # ROMs, disk images and other data that must not be published
 /roms/
 *.[rR][oO][mM]
-/disks/
+/disks/*
+!/disks/scripts/
+/disks/scripts/*
+!/disks/scripts/ready.boot
+!/disks/scripts/os9.boot
 /build/
 /references/
 

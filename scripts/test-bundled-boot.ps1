@@ -60,11 +60,11 @@ RUN
         } finally { $image.Dispose() }
     }
     $av = @('--model','fm77av20ex','--headless','--mute','--frames','350')
-    Test-PlayerRun ($av + @('--script',"$root/examples/ready.boot")) '(?s)@7032.*Ready.*80235 .*Frames: 350'
+    Test-PlayerRun ($av + @('--script',"$root/disks/scripts/ready.boot")) '(?s)@7032.*Ready.*80235 .*Frames: 350'
     Test-PlayerRun ($av + @('--roms','absent')) 'FM7 error:' -ExpectError
     Test-PlayerRun ($av + @('--roms',(Join-Path (Split-Path $exe) 'bundled/7032/fm7'))) 'FM7 error:' -ExpectError
     if ($OriginalAvRomDirectory) {
-        Test-PlayerRun ($av + @('--roms',$OriginalAvRomDirectory,'--script',"$root/examples/ready.boot")) '(?s)F-BASIC Version 3.0.*Ready.*80235 '
+        Test-PlayerRun ($av + @('--roms',$OriginalAvRomDirectory,'--script',"$root/disks/scripts/ready.boot")) '(?s)F-BASIC Version 3.0.*Ready.*80235 '
     }
     if ($OriginalRomDirectory) {
         Test-PlayerRun ($headless + @('--roms',$OriginalRomDirectory)) '(?s)F-BASIC Version 3.0.*Ready'
