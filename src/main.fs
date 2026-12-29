@@ -16,7 +16,11 @@ VARIABLE BASIC-VISIBLE
 : MAIN-IO-READ ( address -- byte )
  \ Poll the sub CPU directly, sampling both status and FDC presence on each read.
  DUP $FD05 = IF DROP SUB-STATUS FDC-PRESENT @ 0= IF 1 OR ELSE 1 INVERT AND THEN EXIT THEN
- DUP $FF00 >= IF DUP $FFE0 >= IF CPU-RAM @ + ELSE $FE00 - BOOT-ROM + THEN C@ EXIT THEN
+ DUP $FF00 >= IF
+  \ FM-7 System Specification 1-7, 1-15: fixed restart vector, outside RAM.
+  DUP $FFFE = IF DROP $FE EXIT THEN
+  DUP $FFFF = IF DROP 0 EXIT THEN
+  DUP $FFE0 >= IF CPU-RAM @ + ELSE $FE00 - BOOT-ROM + THEN C@ EXIT THEN
  DUP $FC00 $FD00 WITHIN IF
   DUP $FC80 < IF CPU-RAM @ + C@ ELSE
    SUB-HALTED @ IF $FC80 - SHARED-RAM + C@ ELSE DROP $FF THEN THEN EXIT THEN
@@ -42,6 +46,7 @@ VARIABLE BASIC-VISIBLE
 : MAIN-IO-WRITE ( byte address -- )
  \ MAME fm7_mem: BASIC ROM overlays reads; writes always reach underlying RAM.
  DUP $8000 $FC00 WITHIN IF CPU-RAM @ + C! EXIT THEN
+ DUP $FFFE >= IF 2DROP EXIT THEN
  DUP $FFE0 >= IF CPU-RAM @ + C! EXIT THEN
  DUP $FC00 $FD00 WITHIN IF
   DUP $FC80 < IF CPU-RAM @ + C! ELSE
@@ -175,7 +180,4 @@ VARIABLE AV-COLOR
   AV-MEMORY-RESET EXIT
  THEN
  FALSE AV-INIT-VISIBLE ! BOOT-ROM $FE 1 MAP-ROM $FF 1 MAP-IO
- ['] MAIN-IO-READ IO-READ-XT ! ['] MAIN-IO-WRITE IO-WRITE-XT !
- \ MAME fm7.cpp fm7_mem: FFE0-FFFF RAM; MACHINE_START(fm7) seeds FFFE=FE00.
- \ Compatibility initialization: the physical reset-vector circuitry is unverified.
- $FE00 $FFFE WRITE16 ;
+ ['] MAIN-IO-READ IO-READ-XT ! ['] MAIN-IO-WRITE IO-WRITE-XT ! ;

@@ -158,10 +158,10 @@ FM7emuでは連続部分を直接RAMへ割り当て、32バイト単位のオフ
 
 ## 段階2で確認したメモリーと起動(2026-12-16)
 
-- 現行のメイン実装は`$FE00～$FFDF`をブートROM、`$FFE0～$FFEF`をBIOSワークRAM、`$FFF0～$FFFF`をベクターRAMとする。[MAME]と[7032]を参照していたが、追加調査#3023ではFFFE/FFFFが書込後もFE00固定という他者実機報告との差を確認した。供給回路と機種条件は#3027で照合する。[調査結果](HARDWARE_REVIEW.md)。
-- 手元の `boot_bas.rom` は末尾32バイトがすべて `$FF` だった。[MAME] `MACHINE_START_MEMBER(fm7_state,fm7)` は、リセットベクターRAMを `$FE00` に初期化している。本実装もこの互換処理を行う。実機でリセット時の値を供給する回路は未確認であり、再現できたとは扱わない。
+- FM-7のメインCPUでは `$FE00～$FFDF` がブートROM、`$FFE0～$FFEF` がBIOSワークRAM、`$FFF0～$FFFD` が書き換え可能なベクター領域。
+- #3027で、富士通『FM-7 ユーザーズマニュアル システム仕様』1-7、1-15に従い、`$FFFE/$FFFF` の読み出しを `$FE00` に固定した。FM77AV20EXはイニシエータ用の別処理を使う。[調査結果](HARDWARE_REVIEW.md)。
 - BASIC ROMが見えている間の書き込みは裏RAMに届く。メインの共有RAMはサブがHALT中だけ読み書きでき、それ以外は読み出し `$FF`、書き込み無効。`$FD04` の読み出しでATTENTIONを解除する。[MAME] `fm7_mem`、`main_shared_r/w`、`fd04_r` から動作の事実を確認した。コードは取り込んでいない。
-- 参照したファイル: [MAME fm7.cpp](https://github.com/mamedev/mame/blob/master/src/mame/fujitsu/fm7.cpp)。一次資料での上記動作の照合は未実施。
+- BASIC ROMと共有RAMの参照先は [MAME fm7.cpp](https://github.com/mamedev/mame/blob/master/src/mame/fujitsu/fm7.cpp)。これらの動作は参照実装に基づく。
 - [7032] `src/subsys_c/subsys.s` はコンソール文字領域を `$C000～$C7CF`、属性領域を `$C7D0～$CF9F` と定義している。今回、手元のROMでも文字領域から起動メッセージと `Ready` を読み取れた。
 
 未実装I/Oの読み値 `$FF`、VRAMアクセスの初期禁止状態、127サイクルごとの交互実行は現段階の実装であり、すべての実機動作との一致を検証したものではない。

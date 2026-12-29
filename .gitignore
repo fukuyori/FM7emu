@@ -3,6 +3,7 @@
 *.[rR][oO][mM]
 /disks/
 /build/
+/references/
 
 # Python cache
 __pycache__/

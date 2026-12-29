@@ -4,8 +4,8 @@
 
 ## 根拠と区別
 
-- 富士通MB8876A/MB8877Aデータシート、冊子p4-31〜4-36（私有コピー`build/mb8877.pdf`、PDF p5〜10）。コマンド、status表、MFM形式をページ画像で確認した。SHA256 `72edc220771ba2d3bdd91b0ed95b84a1cb376485889e220245781131855383b2`。
-- Western Digital [FD179X-01 Data Sheet, October 1979](https://bitsavers.trailing-edge.com/components/westernDigital/FD179X-01_Data_Sheet_Oct1979.pdf)、p14のWRITE TRACKと制御バイト表、p17のMFM送信例。互換コントローラーの補助資料であり、FM-7実機の測定結果ではない。私有コピー`build/fd179x-3017.pdf`、SHA256 `e51aef0933d88e7705f6f774ffb3238e8e8096bd9b9d774a985d95ef5766e3ce`。
+- 富士通MB8876A/MB8877Aデータシート、冊子p4-31〜4-36（私有コピー`references/mb8877.pdf`、PDF p5〜10）。コマンド、status表、MFM形式をページ画像で確認した。SHA256 `72edc220771ba2d3bdd91b0ed95b84a1cb376485889e220245781131855383b2`。
+- Western Digital [FD179X-01 Data Sheet, October 1979](https://bitsavers.trailing-edge.com/components/westernDigital/FD179X-01_Data_Sheet_Oct1979.pdf)、p14のWRITE TRACKと制御バイト表、p17のMFM送信例。互換コントローラーの補助資料であり、FM-7実機の測定結果ではない。私有コピー`references/fd179x-3017.pdf`、SHA256 `e51aef0933d88e7705f6f774ffb3238e8e8096bd9b9d774a985d95ef5766e3ce`。
 - 通常の製品コードで採ったWizardry/Hydlide IIのF4各80回・status10の既存ログ。[GAME_COMPATIBILITY.md](GAME_COMPATIBILITY.md)を参照。
 - 送信内容の採取には別の診断shimを使う。常時DRQを供給し、F7を2記録バイトとして数え、6250記録バイトで仮完了する。これは送信内容を引き出す刺激であり、実コントローラーのタイミング、取りこぼし、FORMAT成功を検証するものではない。`build/write-track-3314/`に限定し、本体への組込み・媒体へのWRITE TRACK反映・保存を行わない。
 

@@ -37,4 +37,4 @@ PC88固有のCPU・スケジューラー・PIC・所有者レジストリーに�
 
 テンキーは修正済みの数字入力を既定とし、ジョイスティック代用は明示的な切替として分ける。数字入力の修正を、無条件の方向入力へ置き換えない。
 
-参照記録はGit除外の`build/fm-source-3031.md`と`build/fm-source-3031-manifest.json`、カード資料`build/ym2203-card-3031.*`。私有共有先`FM7emu/fm-prep-3031`へ保存する。参照元リポジトリは変更せず、ROM・資料原本はGitへ登録しない。
+参照記録はGit除外の`build/fm-source-3031.md`と`build/fm-source-3031-manifest.json`、カード資料は`references/ym2203-card-3031.pdf`と`references/web/ym2203-card-3031.html`。画像と抽出テキストは`references/extracts/ym2203-card-3031*`。私有共有先`FM7emu/fm-prep-3031`へ保存する。参照元リポジトリは変更せず、ROM・資料原本はGitへ登録しない。
