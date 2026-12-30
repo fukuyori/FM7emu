@@ -49,13 +49,8 @@ NAMES = 'time phase shots late score lives boss graze demo entities big hp music
 
 
 def boot(keys=()):
-    lines = ['MODEL fm77av20ex', 'DISK 0 "disks/sigma-storm.d88"', 'RESET', 'TIMEOUT 60000', 'WAIT "FORTH-SIGMA AV"', 'WAIT "OK"']
-    for name in ('STAGE', 'SCORE', 'GAME'):
-        for word in ('LOAD', name, 'EXEC'):
-            lines += [f'KEY {c}' for c in word] + ['KEY SPACE']
-        lines[-1] = 'KEY ENTER'
-        if name != 'GAME':
-            lines += [f'WAIT "{name} READY"', 'SLEEP 250']
+    """The disk starts the game by itself."""
+    lines = ['MODEL fm77av20ex', 'DISK 0 "disks/sigma-storm.d88"', 'RESET']
     for key in keys:
         name, wait = key.split('=')
         lines += [f'SLEEP {wait}', f'KEY {name}']

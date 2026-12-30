@@ -31,6 +31,34 @@ def assemble(source, name, *options):
     return target.read_bytes()
 
 
+def save_system(path):
+    """Load the sources on the emulated FM77AV and let SFORTH keep the result."""
+    lines = ['MODEL fm77av20ex', f'DISK 0 "{path.as_posix()}"', 'RESET', 'TIMEOUT 60000', 'WAIT "OK"']
+    for name in FILES:
+        for word in ('LOAD', name.upper(), 'EXEC'):
+            lines += [f'KEY {c}' for c in word] + ['KEY SPACE']
+        lines[-1] = 'KEY ENTER'
+        lines += [f'WAIT "{name.upper()} READY"', 'SLEEP 250']
+    lines += [f'KEY {c}' for c in 'SFORTH'] + ['KEY SPACE'] + [f'KEY {c}' for c in 'STORM'] + ['KEY ENTER']
+    script, run = OUT / 'save.boot', OUT / 'save.fs'
+    script.write_text('\n'.join(lines) + '\n')
+    run.write_text('''INCLUDE src/player.fs
+ALSO GRAPHICS ALSO AUDIO ALSO EXTENSION ALSO FM7 DEFINITIONS
+: go FM-ENGINE-ENTRY PLAYER-ARGS BOOT-PREFLIGHT BOOT-LOAD-ROMS PLAYER-DISKS-OPEN FM7-POWER
+ HOST-KEYS-RESET BOOT-BEGIN BOOT-PUMP PLAYER-REBASE
+ BEGIN PLAYER-STOP @ 0= WHILE
+  0 DISK-INSERTED? IF 0 DISK-WRITABLE? 0= IF TRUE 0 DISK-WRITE-ENABLE THEN THEN
+  MACHINE-FRAME TYPE-FEED 1 BOOT-FRAMES +! BOOT-PUMP BOOT-FRAME-LIMIT
+ REPEAT PLAYER-DISKS-EXPORT PLAYER-FINAL-CLEANUP CONSOLE-DUMP ; go BYE
+''')
+    log = subprocess.run(['sigma', str(run), '--headless', '--script', str(script), '--frames', '2400'],
+                         capture_output=True, text=True, errors='replace')
+    saved = path.read_bytes()[disk.offset(1018):][:64]
+    if log.returncode or saved[:8] != b'SFORTH01' or not saved[32:].startswith(b'STORM\0'):
+        raise SystemExit('SFORTH failed\n' + log.stdout[-2500:] + log.stderr[-800:])
+    print('saved dictionary', int.from_bytes(saved[10:12], 'big') - 0x9C00, '/ 12288')
+
+
 def main():
     os.chdir(ROOT)
     tree = OUT / 'os9/forth'
@@ -72,7 +100,10 @@ def main():
         put(106 + 16 * i, body)
         print(name, len(body), '/ 4096')
     target = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT / 'sigma-storm.d88'
-    target.write_bytes(image)
+    draft = OUT / 'source.d88'
+    draft.write_bytes(image)
+    save_system(draft)
+    target.write_bytes(draft.read_bytes())
     print(target)
 
 

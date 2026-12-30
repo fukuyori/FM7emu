@@ -4,19 +4,14 @@ FORTH-SIGMA AV で動く縦スクロールシューティング。FORTH/Sigma �
 
 ## 遊び方
 
-必要なものは `sigma`、FM77AV20EX の ROM(`roms/`)、起動スクリプトの `MODEL` 命令に対応した FM7emu。FM7emu のルートで次を実行する。機種の指定からゲームの読込までスクリプトが行う。
+必要なものは `sigma`、FM77AV20EX の ROM(`roms/`)、FM7emu。ディスクを入れて起動するとゲームが始まる。FM7emu のルートで次のどちらかを実行する。
 
 ```
+sigma play.fs --model fm77av20ex --disk0 disks/sigma-storm.d88
 sigma play.fs --script disks/scripts/sigma-storm.boot
 ```
 
-手動で読み込む場合は `--model fm77av20ex` を付けて起動し、ディスクを入れて次の順に入力する。
-
-```
-LOAD STAGE EXEC
-LOAD SCORE EXEC
-LOAD GAME EXEC
-```
+`Q` で終了すると FORTH に戻る。`STORM` と入力すると再び始まる。
 
 | キー | 動作 |
 |---|---|
@@ -46,6 +41,8 @@ python -B examples/sigma-storm/build.py disks/sigma-storm.d88
 ```
 
 `os9/forth` を `build/sigma-storm` に写し、`fm7/fm/av.asm` をこのフォルダの `engine.asm` に差し替えてアセンブルする。元のファイルは変更しない。
+
+続けて画面なしの FM7emu で3本のソースを読み込み、`SFORTH STORM` で辞書をディスクに保存する。`SFORTH` は FORTH-SIGMA AV の語で、保存した辞書は次の起動時に戻り、指定した語が自動で実行される。
 
 | ファイル | 内容 |
 |---|---|
