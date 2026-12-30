@@ -9,6 +9,11 @@
 /build/
 /references/
 
+# Local OS-9 FORTH-SIGMA sources, tools and tests
+/os9/forth/
+/tools/os9/
+/tests/os9/
+
 # Python cache
 __pycache__/
 *.pyc
