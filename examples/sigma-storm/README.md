@@ -4,11 +4,11 @@ FORTH-SIGMA AV で動く縦スクロールシューティング。FORTH/Sigma �
 
 ## 遊び方
 
-必要なものは `sigma`、FM77AV20EX の ROM(`roms/`)、FM7emu。ディスクを入れて起動するとゲームが始まる。FM7emu のルートで次のどちらかを実行する。
+必要なものは `sigma`、FM77AV20EX の ROM(`roms/`)、FM7emu。ROM は同梱していない。ディスク `sigma-storm.d88` を入れて起動するとゲームが始まる。FM7emu のルートで次のどちらかを実行する。
 
 ```
-sigma play.fs --model fm77av20ex --disk0 disks/sigma-storm.d88
-sigma play.fs --script disks/scripts/sigma-storm.boot
+sigma play.fs --model fm77av20ex --disk0 examples/sigma-storm/sigma-storm.d88
+sigma play.fs --script examples/sigma-storm/sigma-storm.boot
 ```
 
 `Q` で終了すると FORTH に戻る。`STORM` と入力すると再び始まる。
@@ -34,18 +34,19 @@ sigma play.fs --script disks/scripts/sigma-storm.boot
 
 ## ビルド
 
-lwasm を `tools/os9` の手順で用意し、FM7emu のルートで実行する。
+遊ぶだけならビルドは要らない。FORTH 本体(`roms/forth-sigma/os9/forth`)と道具(`roms/forth-sigma/tools/os9`)はリポジトリに含まれないため、リポジトリの内容だけではビルドできない。両方がそろった環境では、lwasm を `roms/forth-sigma/tools/os9` の手順で用意し、FM7emu のルートで実行する。
 
 ```
-python -B examples/sigma-storm/build.py disks/sigma-storm.d88
+python -B examples/sigma-storm/build.py examples/sigma-storm/sigma-storm.d88
 ```
 
-`os9/forth` を `build/sigma-storm` に写し、`fm7/fm/av.asm` をこのフォルダの `engine.asm` に差し替えてアセンブルする。元のファイルは変更しない。
+`roms/forth-sigma/os9/forth` を `build/sigma-storm` に写し、`fm7/fm/av.asm` をこのフォルダの `engine.asm` に差し替えてアセンブルする。元のファイルは変更しない。
 
 続けて画面なしの FM7emu で3本のソースを読み込み、`SFORTH STORM` で辞書をディスクに保存する。`SFORTH` は FORTH-SIGMA AV の語で、保存した辞書は次の起動時に戻り、指定した語が自動で実行される。
 
 | ファイル | 内容 |
 |---|---|
+| `sigma-storm.d88`、`sigma-storm.boot` | 起動するとゲームが始まるディスクと、その起動スクリプト |
 | `data.py` | 絵、背景、曲。`python -B examples/sigma-storm/data.py 一覧.png` で絵の一覧を作る |
 | `engine.asm`、`engine.def` | 6809 の描画、敵の動き、当たり判定と、Forth の語の対応 |
 | `stage.fs` | 1面の出現表とボスの攻撃 |

@@ -2,7 +2,7 @@
 
     python -B examples/sigma-storm/build.py [disk image]
 
-The Forth system comes from os9/forth. Its copy in build/sigma-storm gets this
+The Forth system comes from roms/forth-sigma/os9/forth. Its copy in build/sigma-storm gets this
 folder's engine in place of the one of STAR BREAKER; nothing there is changed.
 """
 from pathlib import Path
@@ -15,7 +15,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 OUT = ROOT / 'build/sigma-storm'
-sys.path[:0] = [str(HERE), str(ROOT / 'tools/os9'), str(ROOT / 'tools/os9/fm7'), str(ROOT / 'tools/os9/fm7/fm')]
+sys.path[:0] = [str(HERE), str(ROOT / 'roms/forth-sigma/tools/os9'), str(ROOT / 'roms/forth-sigma/tools/os9/fm7'), str(ROOT / 'roms/forth-sigma/tools/os9/fm7/fm')]
 import art
 import data
 import disk
@@ -61,10 +61,10 @@ ALSO GRAPHICS ALSO AUDIO ALSO EXTENSION ALSO FM7 DEFINITIONS
 
 def main():
     os.chdir(ROOT)
-    tree = OUT / 'os9/forth'
+    tree = OUT / 'roms/forth-sigma/os9/forth'
     if tree.exists():
         shutil.rmtree(tree)
-    shutil.copytree('os9/forth', tree)
+    shutil.copytree('roms/forth-sigma/os9/forth', tree)
     fm = tree / 'fm7/fm'
     expansion, text = data.build()
     font = [v << 2 for ch in range(32, 91) for v in art.font.get(chr(ch), [0] * 7)]
