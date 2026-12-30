@@ -1,0 +1,61 @@
+# SIGMA STORM(FM77AV 版・試作)
+
+FORTH-SIGMA AV で動く縦スクロールシューティング。FORTH/Sigma の `examples/shmup-c64.fs` を FM77AV 向けに作り直したもので、1面とボス1体までを収める。画面は 320×200、背景・機体・弾の3層を使う。
+
+## 遊び方
+
+必要なものは `sigma`、FM77AV20EX の ROM(`roms/`)、起動スクリプトの `MODEL` 命令に対応した FM7emu。FM7emu のルートで次を実行する。機種の指定からゲームの読込までスクリプトが行う。
+
+```
+sigma play.fs --script disks/scripts/sigma-storm.boot
+```
+
+手動で読み込む場合は `--model fm77av20ex` を付けて起動し、ディスクを入れて次の順に入力する。
+
+```
+LOAD STAGE EXEC
+LOAD SCORE EXEC
+LOAD GAME EXEC
+```
+
+| キー | 動作 |
+|---|---|
+| テンキー 1〜9、W A S D、矢印 | 移動。押した向きに進み続ける |
+| テンキー 5、スペース | 停止 |
+| X または B | ボム |
+| C | 低速移動の切替 |
+| F | 自動射撃の切替 |
+| Q | 終了 |
+
+題名画面でスペースかゲームパッドのボタン1を押すと始まる。放置すると自動操縦のデモになる。
+
+ゲームパッドは FM 音源カードのジョイスティック端子1で使う。FM7emu の Ctrl+F1 から「ゲームパッド設定…」を開き、端子1に機器を選ぶ。
+
+| ゲームパッド | 動作 |
+|---|---|
+| 十字キー、左スティック | 移動。離すと止まる |
+| ボタン1 | ボム |
+| ボタン2 | 押している間だけ低速移動 |
+
+## ビルド
+
+lwasm を `tools/os9` の手順で用意し、FM7emu のルートで実行する。
+
+```
+python -B examples/sigma-storm/build.py disks/sigma-storm.d88
+```
+
+`os9/forth` を `build/sigma-storm` に写し、`fm7/fm/av.asm` をこのフォルダの `engine.asm` に差し替えてアセンブルする。元のファイルは変更しない。
+
+| ファイル | 内容 |
+|---|---|
+| `data.py` | 絵、背景、曲。`python -B examples/sigma-storm/data.py 一覧.png` で絵の一覧を作る |
+| `engine.asm`、`engine.def` | 6809 の描画、敵の動き、当たり判定と、Forth の語の対応 |
+| `stage.fs` | 1面の出現表とボスの攻撃 |
+| `score.fs` | 得点、パネル、撃破とアイテムの処理 |
+| `game.fs` | キー、進行、題名画面 |
+| `check.py` | 画面なしの実行。状態と更新速度を記録し、PNG を保存する |
+
+## ライセンス
+
+MIT License。Copyright (c) 2026 fukuyori。全文は `LICENSE` にある。
