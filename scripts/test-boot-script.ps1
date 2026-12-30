@@ -38,6 +38,9 @@ try {
     Test-BootScript @('ROMS "a"','ROMS "b"') 1 'line 2 invalid syntax' -Failure
     Test-BootScript @('BOOT DOS','BOOT BASIC') 1 'line 2 invalid syntax' -Failure
     Test-BootScript @('BOOT DOS') 1 'line 1 BOOT DOS requires --model fm7' -Failure -Options @('--model','fm77av20ex')
+    Test-BootScript @('MODEL fm7','MODEL fm77av20ex') 1 'line 2 invalid syntax' -Failure
+    Test-BootScript @('MODEL fm77av20ex','BOOT DOS') 1 'line 2 BOOT DOS requires --model fm7' -Failure
+    Test-BootScript @('MODEL fm77av20ex','RESET') 2 'Frames: 2' -Options @('--model','fm7')
     Test-BootScript @('BOOT DOS','WAIT "Ready"') 350 'Frames: 350' -Options @('--boot','basic')
     if ($RomDirectory) {
         Test-BootScript @('ROMS "absent"') 2 'Frames: 2'

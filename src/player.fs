@@ -13,7 +13,7 @@ BASE @ DECIMAL
 PLAYER-PATH: PLAYER-ROMS PLAYER-PATH: PLAYER-TYPE-PATH PLAYER-PATH: PLAYER-PNG
 PLAYER-PATH: PLAYER-SCRIPT
 VARIABLE PLAYER-STANDALONE
-VARIABLE PLAYER-BOOT-EXPLICIT
+VARIABLE PLAYER-BOOT-EXPLICIT VARIABLE PLAYER-MODEL-EXPLICIT
 : PLAYER-MODEL-ROM-DIR ( av20ex? -- address length )
  PLAYER-STANDALONE @ IF
   IF S" bundled/7032/fm77av20ex" ELSE S" bundled/7032/fm7" THEN
@@ -88,6 +88,7 @@ DEFER PLAYER-COMMAND ( -- ) :NONAME ." sigma play.fs" ; IS PLAYER-COMMAND
 : PLAYER-USAGE ( -- )
  ." Sigma FM-7 / FM77AV20EX" CR ." Usage: " PLAYER-COMMAND ."  [options]" CR
  ."   --model NAME    Select fm7 (default) or fm77av20ex" CR
+ ."                   Overrides the script's MODEL setting" CR
  ."   --boot MODE     FM-7: basic (default) or dos (64 KiB RAM, DOS boot ROM)" CR
  ."                   Overrides the script's BOOT BASIC or BOOT DOS setting" CR
  ."   --roms DIR      Override script ROMS and the model's default ROM directory" CR
@@ -142,7 +143,8 @@ DEFER PLAYER-COMMAND ( -- ) :NONAME ." sigma play.fs" ; IS PLAYER-COMMAND
 : PLAYER-OPTION ( address length -- )
  2DUP S" --boot" COMPARE 0= IF
   2DROP NEXT-ARG PLAYER-BOOT! TRUE PLAYER-BOOT-EXPLICIT ! EXIT THEN
- 2DUP S" --model" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-MODEL! EXIT THEN
+ 2DUP S" --model" COMPARE 0= IF
+  2DROP NEXT-ARG PLAYER-MODEL! TRUE PLAYER-MODEL-EXPLICIT ! EXIT THEN
  2DUP S" --keymap" COMPARE 0= IF 2DROP NEXT-ARG PLAYER-KEYMAP! EXIT THEN
  2DUP S" --fm-engine" COMPARE 0= IF
   2DROP NEXT-ARG
